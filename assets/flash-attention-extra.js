@@ -1,9 +1,24 @@
 (() => {
   'use strict';
+  // Mathematical spans render through KaTeX; surrounding prose retains its UI font.
+  const mathHTML = tex => window.katex.renderToString(tex,{throwOnError:true,strict:'error',output:'htmlAndMathml'});
+  const toTeX = s => s.replace(/^(Q.*?) \/ √d$/,(_,product)=>'\\frac{'+product+'}{\\sqrt{d}}').replace(/u\s*\/\s*ℓ/g,'\\frac{u}{\\ell}').replace(/1\/√d/g,'\\frac{1}{\\sqrt{d}}').replace(/([QKVSPO])([₁₂₃ᵢⱼ]+)/g,(_,name,sub)=>name+'_{'+[...sub].map(c=>({'₁':'1','₂':'2','₃':'3','ᵢ':'i','ⱼ':'j'}[c])).join('')+'}')
+    .replace(/ᵀ/g,'^{\\mathsf{T}}').replace(/√d/g,'\\sqrt{d}').replace(/ℓ/g,'\\ell').replace(/×/g,'\\times ').replace(/−∞/g,'-\\infty').replace(/softmax/g,'\\operatorname{softmax}');
+  const mathPattern = /Q[ᵢ₁₂₃]*K[ⱼ₁₂₃]*ᵀ \/ √d|softmax\(S\)|P × V|Oᵢ = u \/ ℓ|ℓ = 1 \+ 3 = 4|10 \+ 60 = 70|1 \+ 3 = 4|10 \+ 60|1 × 10|3 × 20|× (?:10|20)|= 17\.5|O = 0|O =|m = −∞|ℓ = 0|N × N|1\/√d|u\/ℓ|V = (?:10|20)|\b[QKVSPO][₁₂₃ᵢⱼ]*ᵀ?(?![A-Za-z])|\b[um](?![A-Za-z])|ℓ/g;
+  const mathCopy = s => s==='+'?mathHTML('+'):String(s).replace(mathPattern,part=>mathHTML(toTeX(part)));
+  function mathBox(x,y,html,cls,anchor='middle',w=300,h=34) {
+    const left=anchor==='start'?x:anchor==='end'?x-w:x-w/2;
+    const align=anchor==='start'?'flex-start':anchor==='end'?'flex-end':'center';
+    return '<foreignObject x="'+left+'" y="'+(y-h/2-5)+'" width="'+w+'" height="'+h+'" class="fax-math-box '+cls+'"><div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;align-items:center;justify-content:'+align+';width:100%;height:100%;white-space:nowrap"><span>'+html+'</span></div></foreignObject>';
+  }
+
 
   // All strings are figure data, never user input. SVGs are redrawn, but
   // controls stay mounted so keyboard focus survives state and layout changes.
-  const text = (x,y,s,cls='',anchor='middle') => `<text x="${x}" y="${y}" class="${cls}" text-anchor="${anchor}">${s}</text>`;
+  const text = (x,y,s,cls='',anchor='middle') => {
+    const html=mathCopy(s);
+    return html!==String(s)?mathBox(x,y,html,cls,anchor):`<text x="${x}" y="${y}" class="${cls}" text-anchor="${anchor}">${s}</text>`;
+  };
   const rect = (x,y,w,h,cls,r=5) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" class="${cls}"/>`;
   const path = (d,c) => `<path d="${d}" class="${c}"/>`;
   const line = (x,y,X,Y,c) => path(`M${x} ${y} L${X} ${Y}`,c);
@@ -17,7 +32,7 @@
     for(let r=0;r<n;r++) for(let c=0;c<n;c++) body+=`<rect x="${c*d-b}" y="${r*d-b}" width="3.1" height="3.1" opacity="${.45+.17*((r+c)%4)}"/>`;
     return `<g transform="translate(${x} ${y})" class="fax-tile${result?' fax-result-tile':''}">${body}${path(`M${-b} ${-b-1}h-3v${2*b+2}h3 M${b} ${-b-1}h3v${2*b+2}h-3`,'fax-outline')}</g>`;
   }
-  const frac = (x,y,n,d,width) => text(x,y-8,n,'fax-math')+line(x-width/2,y,x+width/2,y,'fax-vinculum')+text(x,y+22,d,'fax-math');
+  const frac = (x,y,n,d,width) => mathBox(x,y+9,mathHTML('\\dfrac{'+toTeX(n)+'}{'+toTeX(d)+'}'),'fax-math','middle',Math.max(110,width+24),56);
   const standard = [
     ['Score the keys','QKᵀ / √d','read Q, K','write S','Full S','Read Q and K, compute scaled dot products, then write the N × N score matrix S to HBM.'],
     ['Normalize rows','softmax(S)','read S','write P','Full P','Read S back, normalize each row, then write the N × N probability matrix P to HBM.'],
@@ -124,7 +139,7 @@
       const [body,h,heading,copy]=draw(mode,i,w);
       const alt=draw===benchmark?metrics[mode][3].map((v,j)=>`${mode===3?['Hugging Face','Megatron-LM','FlashAttention'][j]:['Standard attention','FlashAttention'][j]} ${v} ${metrics[mode][1]}`).join(', '):copy;
       scene.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${heading}. ${alt}"><g class="fax-enter">${body}</g></svg>`;
-      q('.fax-caption').innerHTML=`<strong>${heading}.</strong> ${copy}`;
+      q('.fax-caption').innerHTML=`<strong>${mathCopy(heading)}.</strong> ${mathCopy(copy)}`;
       opts.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===mode)));
       if(steps) {
         back.disabled=i===0; next.disabled=i===steps-1; range.value=i+1;

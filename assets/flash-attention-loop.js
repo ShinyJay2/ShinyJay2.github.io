@@ -2,6 +2,18 @@
    so scrubbing backward needs neither reverse animation nor mutable math. */
 ;(() => {
   'use strict';
+  // Mathematical spans render through KaTeX; surrounding prose retains its UI font.
+  const mathHTML = tex => window.katex.renderToString(tex,{throwOnError:true,strict:'error',output:'htmlAndMathml'});
+  const toTeX = s => s.replace(/^(Q.*?) \/ √d$/,(_,product)=>'\\frac{'+product+'}{\\sqrt{d}}').replace(/u\s*\/\s*ℓ/g,'\\frac{u}{\\ell}').replace(/1\/√d/g,'\\frac{1}{\\sqrt{d}}').replace(/([QKVSPO])([₁₂₃ᵢⱼ]+)/g,(_,name,sub)=>name+'_{'+[...sub].map(c=>({'₁':'1','₂':'2','₃':'3','ᵢ':'i','ⱼ':'j'}[c])).join('')+'}')
+    .replace(/ᵀ/g,'^{\\mathsf{T}}').replace(/√d/g,'\\sqrt{d}').replace(/ℓ/g,'\\ell').replace(/×/g,'\\times ').replace(/−∞/g,'-\\infty').replace(/softmax/g,'\\operatorname{softmax}');
+  const mathPattern = /Q[ᵢ₁₂₃]*K[ⱼ₁₂₃]*ᵀ \/ √d|softmax\(S\)|P × V|Oᵢ = u \/ ℓ|ℓ = 1 \+ 3 = 4|10 \+ 60 = 70|1 \+ 3 = 4|10 \+ 60|1 × 10|3 × 20|× (?:10|20)|= 17\.5|O = 0|O =|m = −∞|ℓ = 0|N × N|1\/√d|u\/ℓ|V = (?:10|20)|\b[QKVSPO][₁₂₃ᵢⱼ]*ᵀ?(?![A-Za-z])|\b[um](?![A-Za-z])|ℓ/g;
+  const mathCopy = s => s==='+'?mathHTML('+'):String(s).replace(mathPattern,part=>mathHTML(toTeX(part)));
+  function mathBox(x,y,html,cls,anchor='middle',w=300,h=34) {
+    const left=anchor==='start'?x:anchor==='end'?x-w:x-w/2;
+    const align=anchor==='start'?'flex-start':anchor==='end'?'flex-end':'center';
+    return '<foreignObject x="'+left+'" y="'+(y-h/2-5)+'" width="'+w+'" height="'+h+'" class="fal-math-box '+cls+'"><div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;align-items:center;justify-content:'+align+';width:100%;height:100%;white-space:nowrap"><span>'+html+'</span></div></foreignObject>';
+  }
+
   const sub = ['','₁','₂','₃'];
   const frames = [];
   const covered = [0,0,0];
@@ -21,13 +33,16 @@
       case 'initial': return ['Initialize the row summaries','HBM starts with O = 0, m = −∞ and ℓ = 0 for every row. No score or probability matrix is allocated.'];
       case 'load': return [`Stage ${k} and ${v}`,`Copy this pair into SRAM once. It stays here while the SM visits all three query blocks.`];
       case 'read': return [`Read ${q} and its summary`, j===1?`Load ${q} and its initial O, m and ℓ from HBM. ${k} and ${v} are already on chip.`:`Reload ${q} and the O, m and ℓ saved on the previous pass. ${k} and ${v} stay resident.`];
-      case 'score': return [`Form S${sub[i]}${sub[j]} on chip`,`The SM cores multiply ${q} by ${k}ᵀ and scale by 1/√d. Only this score tile occupies scratch space.`];
+      case 'score': return [`Form S${sub[i]}${sub[j]} on chip`,`The SM cores compute ${q}${k}ᵀ / √d. Only this score tile occupies scratch space.`];
       case 'merge': return [`Merge with ${v}`,`Use the new row maximum to rescale old and new weights. Merge their denominators and weighted values into normalized ${o}; release the score tile.`];
       default: return [j===3?`Complete ${o}`:`Save partial ${o}`,j===3?`Write ${o}, m and ℓ back to HBM. ${i===3?'All rows now cover all three K/V blocks. No full score or probability matrix was stored.':`This output block now covers all three K/V blocks; the next query still needs its last update.`}`:`Write updated ${o}, m and ℓ to HBM. ${o} now covers ${j} of 3 K/V blocks; its next visit resumes from here.`];
     }
   }
   const rect=(x,y,w,h,c,r=5)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" class="${c}"/>`;
-  const text=(x,y,s,c='',a='middle')=>`<text x="${x}" y="${y}" text-anchor="${a}" class="${c}">${s}</text>`;
+  const text=(x,y,s,c='',a='middle')=>{
+    const html=mathCopy(s);
+    return html!==String(s)?mathBox(x,y,html,c,a):`<text x="${x}" y="${y}" text-anchor="${a}" class="${c}">${s}</text>`;
+  };
   const path=(d,c)=>`<path d="${d}" class="${c}"/>`;
   const pt=(x,y)=>({x,y});
   // A translating inner group leaves its outer anchor in SVG user coordinates.
@@ -114,9 +129,9 @@
         const g=stage.querySelector(`[data-fal-${suffix}-arrival]`),opacity=suffix==='before'?1:0;
         if(g?.animate) flights.push(g.animate([{opacity},{opacity}],{duration:820/Number(speed.value)}));
       }
-      q('timeline').innerHTML=`<span>Outer K/V <b>j = ${f.j||'–'}/3</b>${segments(f.j,'kv')}</span><span>Inner Q <b>i = ${f.i||'–'}/3</b>${segments(f.i,'q')}</span>`;
+      q('timeline').innerHTML=`<span>Outer K/V <b>${mathHTML('j = '+(f.j||'\\text{none}'))} / 3</b>${segments(f.j,'kv')}</span><span>Inner Q <b>${mathHTML('i = '+(f.i||'\\text{none}'))} / 3</b>${segments(f.i,'q')}</span>`;
       range.value=n;range.setAttribute('aria-valuetext',`Frame ${n+1} of ${frames.length}: ${title}`);
-      q('counter').textContent=`Frame ${n+1} / ${frames.length}`;q('caption').innerHTML=`<strong>${title}.</strong> ${copy}`; controls();
+      q('counter').textContent=`Frame ${n+1} / ${frames.length}`;q('caption').innerHTML=`<strong>${mathCopy(title)}.</strong> ${mathCopy(copy)}`; controls();
     }
     function set(v){stop();const old=n;n=Math.min(last,Math.max(0,v));draw(n===old+1);}
     function schedule(){clearTimeout(timer);timer=setTimeout(()=>{

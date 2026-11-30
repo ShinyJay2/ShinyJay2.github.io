@@ -11,7 +11,7 @@
 .fa-widget .fa-steps label { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .fa-widget .fa-steps input { width: 100%; min-width: 0; margin: 0; height: 26px; accent-color: var(--accent); cursor: pointer; }
 .fa-widget .fa-scene { padding: 8px clamp(5px,2vw,24px); }
-.fa-widget .fa-scene svg { display: block; width: 100%; height: auto; max-width: 700px; margin: 0 auto; overflow: visible; background: none; }
+.fa-widget .fa-scene > .fa-svg { display: block; width: 100%; height: auto; max-width: 700px; margin: 0 auto; overflow: visible; background: none; }
 .fa-widget svg text { fill: var(--text); font: 500 14px var(--ui,system-ui,sans-serif); }
 .fa-widget svg .fa-heading { font-size: 16px; font-weight: 650; }
 .fa-widget svg .fa-small,.fa-widget svg .fa-ghost { font-size: 12px; fill: var(--muted); }
@@ -36,3 +36,14 @@
 @media(prefers-reduced-motion:reduce) {
   .fa-widget *, .fa-widget *::before, .fa-widget *::after { transition: none !important; animation: none !important; }
 }
+
+/* Center complete KaTeX boxes, including fraction depth, inside SVG tiles.
+   Scope the diagram SVG rule above so it never resizes KaTeX's radical SVGs. */
+.fa-widget .fa-math-object { overflow: visible; }
+.fa-widget .fa-math { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: var(--text); font-size: 18px; line-height: 1.2; white-space: nowrap; }
+.fa-widget .fa-math .katex { font-size: 1em; }
+.fa-widget .fa-math .katex .mfrac { font-size: 1em; }
+.fa-widget .fa-math-operand { font-size: 17px; }
+.fa-widget .fa-math-compact { font-size: 17px; }
+.fa-widget[data-explainer="fa-recompute"] .fa-caption { line-height: 1.9; }
+.fa-widget[data-explainer="fa-recompute"] .fa-caption .katex { font-size: 1.08em; }
