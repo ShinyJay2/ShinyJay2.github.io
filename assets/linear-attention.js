@@ -60,6 +60,31 @@ function amplify(el){
  panel(el,'Exponentiating before the dot product blurs relevance',control('Vector size a',0.5,3,2,'a',0.1));
  const draw=()=>{const a=value(el,'a'),rel=Math.exp(2*a*a),unr=Math.exp(-2*a*a),rel2=Math.exp(2*a)+Math.exp(-2*a),unr2=2;output(el).innerHTML=formula('q=\\begin{bmatrix}'+num(a)+'\\\\-'+num(a)+'\\end{bmatrix},\\quad k_{\\text{related}}=\\begin{bmatrix}'+num(a)+'\\\\-'+num(a)+'\\end{bmatrix},\\quad k_{\\text{unrelated}}=\\begin{bmatrix}-'+num(a)+'\\\\'+num(a)+'\\end{bmatrix}')+'<div class="la-columns"><div><h4>exp after the dot product</h4>'+formula('\\begin{aligned}\\exp(q^\\top k_{\\text{rel}})&='+big(rel)+'\\\\\\exp(q^\\top k_{\\text{unr}})&='+big(unr)+'\\\\\\text{ratio}&='+big(rel/unr)+'\\end{aligned}')+'</div><div><h4>exp before the dot product</h4>'+formula('\\begin{aligned}\\exp(q)^\\top\\exp(k_{\\text{rel}})&='+big(rel2)+'\\\\\\exp(q)^\\top\\exp(k_{\\text{unr}})&='+big(unr2)+'\\\\\\text{ratio}&='+big(rel2/unr2)+'\\end{aligned}')+'</div></div>'+notes('The unrelated key points in the opposite direction, yet exponentiating first still gives it a sizable score of 2. Separation between related and unrelated keys becomes far weaker. exp is applied elementwise.');};hooks(el,draw);draw();
 }
-const widgets={shape,order,phi:feature,weights,denominator,grid,expsign,pipeline,amplify};
+function blocks(el){
+ const sz={L:96,D:32,'1':10};
+ const spec=JSON.parse(el.dataset.spec);
+ el.innerHTML=spec.map(row=>{
+  if(row.length===1&&typeof row[0]==='string'&&row[0].startsWith('#'))return '<p class="la-bcap">'+row[0].slice(1)+'</p>';
+  return '<div class="la-brow">'+row.map(it=>typeof it==='string'?'<span class="la-bop">'+tex(it)+'</span>':'<span class="la-bitem"><span class="la-blabel">'+tex(it.t)+'</span><span class="la-bmat la-k'+(it.k||1)+'" style="width:'+(sz[it.c]??32)+'px;height:'+(sz[it.r]??32)+'px"></span><span class="la-bshape">'+tex(it.r+'\\times '+it.c)+'</span></span>').join('')+'</div>';
+ }).join('');
+}
+function rnn(el){
+ const K=[[1,2],[2,1],[1,1],[3,1]],Vv=[[1,0],[0,1],[2,2],[1,3]],Qq=[[1,1],[2,1],[1,2],[1,1]];
+ const bm=m=>'\\begin{bmatrix}'+m.map(r=>r.map(num).join('&')).join('\\\\')+'\\end{bmatrix}';
+ const col=v=>bm(v.map(x=>[x]));
+ const outer=(a,b)=>a.map(x=>b.map(y=>x*y));
+ const add=(A,B)=>A.map((r,i)=>r.map((x,j)=>x+B[i][j]));
+ panel(el,'Generating one token at a time',control('Current token',1,4,1,'t'));
+ const draw=()=>{
+  const t=value(el,'t');let S=[[0,0],[0,0]],z=[0,0],Sp=S,zp=z;
+  for(let i=0;i<t;i++){Sp=S;zp=z;S=add(S,outer(K[i],Vv[i]));z=z.map((x,j)=>x+K[i][j]);}
+  const q=Qq[t-1],nume=[q[0]*S[0][0]+q[1]*S[1][0],q[0]*S[0][1]+q[1]*S[1][1]],den=dot(q,z),y=nume.map(x=>+(x/den).toFixed(3));
+  let dn=[0,0],dd=0;for(let j=0;j<t;j++){const w=dot(q,K[j]);dd+=w;dn=dn.map((x,c)=>x+w*Vv[j][c]);}
+  const y2=dn.map(x=>+(x/dd).toFixed(3));
+  const cache=Array.from({length:t},(_,j)=>'<li>'+tex('k_{'+(j+1)+'},\\;v_{'+(j+1)+'}')+'</li>').join('');
+  output(el).innerHTML='<div class="la-rnn"><div><h4>Softmax attention: KV cache</h4><ol class="la-cache">'+cache+'</ol><p class="la-caption">Stored: '+tex(String(t))+' keys and '+tex(String(t))+' values. One more of each for every new token.</p></div><div><h4>Linear Attention: running state</h4>'+formula('S_{'+t+'}='+bm(Sp)+'+'+col(K[t-1])+bm([Vv[t-1]])+'='+bm(S))+formula('z_{'+t+'}='+col(zp)+'+'+col(K[t-1])+'='+col(z))+'<p class="la-caption">Stored: '+tex('D^2+D=6')+' numbers, the same at every step.</p></div></div><h4>Reading the state with the new query</h4>'+formula('\\phi(q_{'+t+'})='+col(q)+',\\qquad y_{'+t+'}^\\top=\\frac{\\phi(q_{'+t+'})^\\top S_{'+t+'}}{\\phi(q_{'+t+'})^\\top z_{'+t+'}}=\\frac{'+bm([nume])+'}{'+num(den)+'}='+bm([y]))+notes('Computing attention directly over tokens '+tex('1,\\dots,'+t)+' gives '+tex(bm([y2]))+', the same output. Keys and queries are shown after '+tex('\\phi')+', with '+tex('D=2')+'. The numbers are illustrative.');
+ };hooks(el,draw);draw();
+}
+const widgets={shape,order,phi:feature,weights,denominator,grid,expsign,pipeline,amplify,blocks,rnn};
 function init(){document.querySelectorAll('[data-la]').forEach(el=>{const render=widgets[el.dataset.la];if(render)render(el);});}
 if(typeof document!=='undefined'){if(globalThis.katex)init();else window.addEventListener('load',init,{once:true});}
