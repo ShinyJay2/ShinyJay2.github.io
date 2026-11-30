@@ -6,8 +6,8 @@ description: "Where attention's quadratic cost comes from, how reordering a matr
 draft: false
 ---
 
-<link rel="stylesheet" href="/assets/linear-attention.css?v=3">
-<script type="module" src="/assets/linear-attention.js?v=3"></script>
+<link rel="stylesheet" href="/assets/linear-attention.css?v=4">
+<script type="module" src="/assets/linear-attention.js?v=4"></script>
 
 Self-attention compares every token with every other token. For a context of \(L\) tokens that means \(L^2\) comparisons: doubling the context quadruples the work. As context windows grow toward hundreds of thousands of tokens, this quadratic term dominates the cost of the model.
 
@@ -363,26 +363,56 @@ The fixed size is also the limitation. The entire past is squeezed into a \(D\ti
 
 ## 9. What the original experiments showed
 
-The paper evaluates image generation and speech recognition. Lower bits/dim and lower phoneme error rate (PER) are better.
+The paper tests three claims: Linear Attention is faster and lighter as sequences grow, it can learn as well as softmax attention, and it generates sequences much faster. The figures and tables below are taken directly from the paper (Katharopoulos et al., 2020), cropped and not redrawn.
 
-| Task | Method | Quality | Speed |
-|---|---|---:|---:|
-| MNIST generation | Softmax | 0.621 bits/dim | 0.45 images/s |
-| MNIST generation | Linear | 0.644 bits/dim | 142.8 images/s (317×) |
-| CIFAR-10 generation | Softmax | 3.47 bits/dim | 0.004 images/s |
-| CIFAR-10 generation | Linear | 3.40 bits/dim | 17.85 images/s (4,462×) |
-| WSJ speech recognition | Softmax | 5.12 PER | 2,711 s/epoch |
-| WSJ speech recognition | Linear | 8.08 PER | 824 s/epoch |
+### Time and memory as the sequence grows
 
-Sources: main paper, Tables 1 to 3.
+<figure class="la-paper"><a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a.pdf#page=6" target="_blank" rel="noopener"><img src="/assets/la-paper-figure1-scaling.png" width="1490" height="414" style="max-width:min(100%,961px)" alt="Original Figure 1: time and GPU memory against sequence length on log-log axes. Softmax rises steeply and stops at 4,096 tokens; linear attention rises with a shallower slope and stays lowest up to 65,536 tokens." loading="lazy"></a><figcaption><strong>Original Figure 1.</strong> Time and GPU memory for one forward and backward pass, on a GTX 1080 Ti (11 GB). Both axes are logarithmic. lsh-X is the Reformer baseline with X hashing rounds. <a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a.pdf#page=6">Source, p. 6.</a></figcaption></figure>
 
-The results match Section 6:
+Both axes are logarithmic, so the slope of each line shows how fast the cost grows. Softmax (red) rises with roughly twice the slope of Linear Attention (black): doubling the sequence roughly quadruples its time and memory, exactly the \(O(L^2)\) behavior from Section 1. Softmax stops at \(2^{12}=4{,}096\) tokens because longer sequences no longer fit in GPU memory. Linear Attention continues to \(2^{16}=65{,}536\) tokens and is the fastest and lightest method at every length.
 
-- **MNIST:** slightly worse quality, far higher throughput.
-- **CIFAR-10:** every model was trained for the same **7 days**. Linear Attention completed about three times as many epochs in that time and reached better bits/dim. The comparison shows what speed buys under a fixed budget; it is not an equal-epoch comparison.
-- **Speech:** about 3.3× faster per epoch, with clearly worse accuracy than softmax.
+### Can it learn the same thing?
 
-The 4,462× figure is measured against softmax attention without a KV cache. Against a softmax baseline that caches keys and values (supplementary material), Linear Attention is about 56× faster on CIFAR-10 (17.85 versus 0.32 images/s). For a single image at batch size 1 on a GPU, the gap narrows to about 1.15× (61.3 s versus 70.4 s). The speedup is real, but its size depends on the baseline and on how fully the GPU is used.
+<figure class="la-paper"><a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a.pdf#page=6" target="_blank" rel="noopener"><img src="/assets/la-paper-figure2-convergence.png" width="700" height="410" style="max-width:min(100%,452px)" alt="Original Figure 2: training loss over 10,000 gradient steps on a sequence copy task. Linear attention ends at roughly the same loss as softmax; Reformer (lsh-4) plateaus higher." loading="lazy"></a><figcaption><strong>Original Figure 2.</strong> Training loss on a synthetic task: copy a sequence of symbols after a separator. <a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a.pdf#page=6">Source, p. 6.</a></figcaption></figure>
+
+Speed would be pointless if the model could not learn. On a simple copy task, Linear Attention converges more slowly at first but reaches about the same final loss as softmax, while the Reformer baseline (lsh-4) stalls at a higher loss.
+
+### Image generation
+
+The model generates images one pixel at a time, which is exactly the token-by-token generation of Section 8: 784 pixels for MNIST and 3,072 for CIFAR-10. Lower bits/dim is better.
+
+<div class="la-paper-row">
+<figure class="la-paper"><a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a.pdf#page=7" target="_blank" rel="noopener"><img src="/assets/la-paper-table1-mnist.png" width="578" height="212" style="max-width:min(100%,373px)" alt="Original Table 1: MNIST. Softmax 0.621 bits/dim at 0.45 images/s; Linear 0.644 bits/dim at 142.8 images/s (317 times)." loading="lazy"></a><figcaption><strong>Original Table 1.</strong> MNIST. <a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a.pdf#page=7">Source, p. 7.</a></figcaption></figure>
+<figure class="la-paper"><a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a.pdf#page=7" target="_blank" rel="noopener"><img src="/assets/la-paper-table2-cifar10.png" width="604" height="212" style="max-width:min(100%,390px)" alt="Original Table 2: CIFAR-10. Softmax 3.47 bits/dim at 0.004 images/s; Linear 3.40 bits/dim at 17.85 images/s (4,462 times)." loading="lazy"></a><figcaption><strong>Original Table 2.</strong> CIFAR-10, all models trained for 7 days. <a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a.pdf#page=7">Source, p. 7.</a></figcaption></figure>
+</div>
+
+- **MNIST:** quality is nearly the same, 0.644 against 0.621 bits/dim, while throughput is 317 times higher. Because Linear Attention only needs to keep \(S\) and \(z\) between pixels, one GPU can generate 10,000 images at once.
+- **CIFAR-10:** the sequence is about four times longer, so the gap widens to 4,462 times. Every model was trained for the same 7 days; Linear Attention completed about three times as many epochs in that time and reached better bits/dim, 3.40 against 3.47. This shows what speed buys under a fixed budget, not an equal-epoch comparison. Softmax also had to use a batch size of 1 to fit in memory, against 4 for Linear Attention.
+
+<details class="la-paper-more"><summary>Generated samples (original Figures 3 and 4)</summary>
+<div class="la-paper-row">
+<figure class="la-paper"><a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a.pdf#page=8" target="_blank" rel="noopener"><img src="/assets/la-paper-figure3-mnist-samples.png" width="672" height="592" style="max-width:min(100%,434px)" alt="Original Figure 3: MNIST digits generated by linear attention, and completions of occluded digits." loading="lazy"></a><figcaption><strong>Original Figure 3.</strong> MNIST. Top: unconditional samples. Bottom: (a) occluded input, (b) completions, (c) original. <a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a.pdf#page=8">Source, p. 8.</a></figcaption></figure>
+<figure class="la-paper"><a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a.pdf#page=8" target="_blank" rel="noopener"><img src="/assets/la-paper-figure4-cifar10-samples.png" width="664" height="592" style="max-width:min(100%,428px)" alt="Original Figure 4: CIFAR-10 images generated by linear attention, and completions of occluded images." loading="lazy"></a><figcaption><strong>Original Figure 4.</strong> CIFAR-10, same layout as Figure 3. <a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a.pdf#page=8">Source, p. 8.</a></figcaption></figure>
+</div>
+</details>
+
+### Speech recognition
+
+<figure class="la-paper"><a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a.pdf#page=8" target="_blank" rel="noopener"><img src="/assets/la-paper-table3-speech.png" width="656" height="206" style="max-width:min(100%,423px)" alt="Original Table 3: WSJ speech recognition. Softmax 5.12 PER at 2,711 s per epoch; Linear 8.08 PER at 824 s per epoch." loading="lazy"></a><figcaption><strong>Original Table 3.</strong> Phoneme error rate (PER, lower is better) and training time per epoch on WSJ. <a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a.pdf#page=8">Source, p. 8.</a></figcaption></figure>
+
+Here the trade-off from Section 6 is clearly visible. Linear Attention trains more than three times faster per epoch, 824 s against 2,711 s, but its error rate is clearly worse than softmax, 8.08 against 5.12. It still beats the LSTM and Reformer baselines.
+
+### Reading the 4,462× correctly
+
+The softmax baseline in the main tables recomputes attention over all previous pixels at every step: it does not use a KV cache. The supplementary material adds **stateful-softmax**, which caches keys and values as described in Section 8.
+
+<figure class="la-paper"><a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a-supp.pdf#page=3" target="_blank" rel="noopener"><img src="/assets/la-paper-supp-table1-stateful.png" width="1388" height="296" style="max-width:min(100%,895px)" alt="Supplementary Table 1: image generation throughput including stateful-softmax. CIFAR-10: stateful-softmax 0.32 images/s against 17.85 for linear." loading="lazy"></a><figcaption><strong>Supplementary Table 1.</strong> Throughput including the KV-cached stateful-softmax baseline. <a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a-supp.pdf#page=3">Source, p. 3.</a></figcaption></figure>
+
+Against the cached baseline, Linear Attention is about 19 times faster on MNIST (142.8 against 7.56 images/s) and about 56 times faster on CIFAR-10 (17.85 against 0.32). Still large, but far from 4,462 times.
+
+<figure class="la-paper"><a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a-supp.pdf#page=3" target="_blank" rel="noopener"><img src="/assets/la-paper-supp-table2-latency.png" width="1460" height="296" style="max-width:min(100%,942px)" alt="Supplementary Table 2: seconds to generate one image at batch size 1 on CPU and GPU. CIFAR-10 GPU: stateful-softmax 70.4 s, linear 61.3 s." loading="lazy"></a><figcaption><strong>Supplementary Table 2.</strong> Time to generate a single image at batch size 1. Lower is better. <a href="https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a-supp.pdf#page=3">Source, p. 3.</a></figcaption></figure>
+
+Throughput and latency are also different. Generating a single CIFAR-10 image at batch size 1 on a GPU, Linear Attention takes 61.3 s against 70.4 s for stateful-softmax, only about 1.15 times faster; at batch size 1 every method underuses the GPU. Linear Attention is also the only method that runs faster on the CPU than on the GPU, because each step's work is so small that the loop over pixels itself becomes the bottleneck. The speedup is real, but its size depends on the baseline, the batch size, and the hardware.
 
 ## 10. Summary
 
