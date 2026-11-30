@@ -6,8 +6,8 @@ description: "Where attention's quadratic cost comes from, how reordering a matr
 draft: false
 ---
 
-<link rel="stylesheet" href="/assets/linear-attention.css">
-<script type="module" src="/assets/linear-attention.js"></script>
+<link rel="stylesheet" href="/assets/linear-attention.css?v=2">
+<script type="module" src="/assets/linear-attention.js?v=2"></script>
 
 Self-attention compares every token with every other token. For a context of \(L\) tokens that means \(L^2\) comparisons: doubling the context quadruples the work. As context windows grow toward hundreds of thousands of tokens, this quadratic term dominates the cost of the model.
 
