@@ -85,6 +85,23 @@ function rnn(el){
   output(el).innerHTML='<div class="la-rnn"><div><h4>Softmax attention: KV cache</h4><ol class="la-cache">'+cache+'</ol><p class="la-caption">Stored: '+tex(String(t))+' keys and '+tex(String(t))+' values. One more of each for every new token.</p></div><div><h4>Linear Attention: running state</h4>'+formula('S_{'+t+'}='+bm(Sp)+'+'+col(K[t-1])+bm([Vv[t-1]])+'='+bm(S))+formula('z_{'+t+'}='+col(zp)+'+'+col(K[t-1])+'='+col(z))+'<p class="la-caption">Stored: '+tex('D^2+D=6')+' numbers, the same at every step.</p></div></div><h4>Reading the state with the new query</h4>'+formula('\\phi(q_{'+t+'})='+col(q)+',\\qquad y_{'+t+'}^\\top=\\frac{\\phi(q_{'+t+'})^\\top S_{'+t+'}}{\\phi(q_{'+t+'})^\\top z_{'+t+'}}=\\frac{'+bm([nume])+'}{'+num(den)+'}='+bm([y]))+notes('Computing attention directly over tokens '+tex('1,\\dots,'+t)+' gives '+tex(bm([y2]))+', the same output. Keys and queries are shown after '+tex('\\phi')+', with '+tex('D=2')+'. The numbers are illustrative.');
  };hooks(el,draw);draw();
 }
-const widgets={shape,order,phi:feature,weights,denominator,grid,expsign,pipeline,amplify,blocks,rnn};
+const EX_K=[[1,2],[2,1],[1,1]],EX_V=[[1,0],[0,1],[2,2]];
+const bmx=m=>'\\begin{bmatrix}'+m.map(r=>r.map(num).join('&')).join('\\\\')+'\\end{bmatrix}';
+const rowv=v=>bmx([v]),colv=v=>bmx(v.map(x=>[x]));
+function outer(el){
+ panel(el,'Packing one token into a table','<label>Token<select data-key="j"><option value="0">Token 1</option><option value="1">Token 2</option><option value="2">Token 3</option></select></label>');
+ const draw=()=>{const j=value(el,'j'),k=EX_K[j],v=EX_V[j],A=k.map(a=>v.map(b=>a*b)),q=[1,2],read=[q[0]*A[0][0]+q[1]*A[1][0],q[0]*A[0][1]+q[1]*A[1][1]],s=dot(q,k);
+  const cells='<table class="la-outer"><thead><tr><th></th>'+v.map((x,c)=>'<th>'+tex('(v_{'+(j+1)+'})_{'+(c+1)+'}='+num(x))+'</th>').join('')+'</tr></thead><tbody>'+k.map((a,r)=>'<tr><th>'+tex('\\phi(k_{'+(j+1)+'})_{'+(r+1)+'}='+num(a))+'</th>'+v.map(b=>'<td>'+tex(num(a)+'\\times'+num(b)+'='+num(a*b))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+  output(el).innerHTML=formula('A_{'+(j+1)+'}=\\phi(k_{'+(j+1)+'})\\,v_{'+(j+1)+'}^\\top='+colv(k)+rowv(v)+'='+bmx(A))+'<div class="la-table-wrap">'+cells+'</div><p>Each row is the value scaled by one coordinate of the key. Reading the table with the query '+tex('\\phi(q)=[1,2]')+':</p>'+formula('[1,2]\\,A_{'+(j+1)+'}=1\\cdot'+rowv(A[0])+'+2\\cdot'+rowv(A[1])+'='+rowv(read)+'='+num(s)+'\\,v_{'+(j+1)+'}')+notes('The multiplier '+tex(num(s))+' is exactly the score '+tex('\\phi(q)\\cdot\\phi(k_{'+(j+1)+'})')+'. Mixing the rows with the query computes the score and scales the value in one step.');};hooks(el,draw);draw();
+}
+function presum(el){
+ const Qs=[[1,2],[2,1],[1,3]];
+ panel(el,'Same result, two ways','<label>Query<select data-key="q"><option value="0">First query</option><option value="1">Second query</option><option value="2">Third query</option></select></label>');
+ const z=EX_K.reduce((a,k)=>a.map((x,i)=>x+k[i]),[0,0]),S=[[0,0],[0,0]];EX_K.forEach((k,j)=>k.forEach((a,r)=>EX_V[j].forEach((b,c)=>S[r][c]+=a*b)));
+ const draw=()=>{const q=Qs[value(el,'q')],sc=EX_K.map(k=>dot(q,k)),wv=sc.map((s,j)=>EX_V[j].map(x=>s*x)),num1=[0,1].map(c=>wv.reduce((a,r)=>a+r[c],0)),den=sc.reduce((a,b)=>a+b,0),rd=[q[0]*S[0][0]+q[1]*S[1][0],q[0]*S[0][1]+q[1]*S[1][1]];
+  const tbl='<table class="la-outer"><thead><tr><th>'+tex('j')+'</th><th>'+tex('\\text{score}_j')+'</th><th>'+tex('\\text{score}_j\\,v_j')+'</th></tr></thead><tbody>'+sc.map((s,j)=>'<tr><td>'+tex(String(j+1))+'</td><td>'+tex(num(s))+'</td><td>'+tex(rowv(wv[j]))+'</td></tr>').join('')+'<tr class="la-sum"><td>'+tex('\\textstyle\\sum')+'</td><td>'+tex(num(den))+'</td><td>'+tex(rowv(num1))+'</td></tr></tbody></table>';
+  output(el).innerHTML='<p>Query: '+tex('\\phi(q)='+rowv(q))+'</p><div class="la-rnn"><div><h4>Token by token</h4><div class="la-table-wrap">'+tbl+'</div></div><div><h4>Pre-summed</h4>'+formula('z='+rowv(z)+',\\qquad S='+bmx(S))+formula('\\phi(q)\\cdot z='+num(den)+',\\qquad \\phi(q)\\,S='+rowv(rd))+'</div></div>'+formula('y=\\frac{'+rowv(num1)+'}{'+num(den)+'}')+notes('Switching the query changes every score, so the token-by-token table must be rebuilt. '+tex('z')+' and '+tex('S')+' do not change; only the final read uses the new query.');};hooks(el,draw);draw();
+}
+const widgets={shape,order,phi:feature,weights,denominator,grid,expsign,pipeline,amplify,blocks,rnn,outer,presum};
 function init(){document.querySelectorAll('[data-la]').forEach(el=>{const render=widgets[el.dataset.la];if(render)render(el);});}
 if(typeof document!=='undefined'){if(globalThis.katex)init();else window.addEventListener('load',init,{once:true});}
