@@ -2,30 +2,26 @@
 title: "Linear Attention: Turning O(L²) into O(L)"
 date: "2026-11-30"
 category: "Language Models"
-description: "Why attention is quadratic, how associativity removes the L × L matrix, why softmax gets in the way, and what the original paper actually measured."
+description: "Where attention's quadratic cost comes from, how reordering a matrix product removes it, why softmax must be replaced, and how causal Linear Attention becomes an RNN."
 draft: false
 ---
 
 <link rel="stylesheet" href="/assets/linear-attention.css">
 <script type="module" src="/assets/linear-attention.js"></script>
 
-Lightweight "Flash" LLMs are everywhere now, and many of them share one ingredient: **Linear Attention**.
+Self-attention compares every token with every other token. For a context of \(L\) tokens that means \(L^2\) comparisons: doubling the context quadruples the work. As context windows grow toward hundreds of thousands of tokens, this quadratic term dominates the cost of the model.
 
-Open the paper, though, and you are greeted by kernel feature maps and a mysterious \(\phi\). It looks far harder than it is. Strip away the notation and Linear Attention is one idea: **change the order of a matrix multiplication**. Everything else follows from making that reordering legal.
+Linear Attention removes it with a small change: **compute the same product in a different order**. Softmax does not permit the reordering, so the method replaces softmax's exponential with a feature map \(\phi\). Everything else follows from basic matrix algebra.
 
-This post follows the explanation in Imcommit's two videos ([part 1](https://youtu.be/znXc4YQ7g5U), [part 2](https://youtu.be/JQqXaCjW6Rw)) and fills in the equations and experiments from the original paper, [Katharopoulos et al., *Transformers are RNNs* (ICML 2020)](https://proceedings.mlr.press/v119/katharopoulos20a).
+The article follows that chain: where the quadratic cost comes from, why reordering removes it, why softmax blocks the reordering, what replaces softmax, and what the replacement costs in quality. Two extensions from the original paper follow: causal generation, where Linear Attention turns into a recurrent network, and the paper's experiments.
 
-## 1. What exactly is "linear"?
+The explanation sequence and the block-style equation diagrams are adapted from Imcommit's videos ([part 1](https://youtu.be/znXc4YQ7g5U), [part 2](https://youtu.be/JQqXaCjW6Rw)). Equations and results come from [Katharopoulos et al., *Transformers are RNNs* (ICML 2020)](https://proceedings.mlr.press/v119/katharopoulos20a).
 
-The *linear* in Linear Attention refers to **computational complexity with respect to sequence length**.
+## 1. Where the quadratic cost comes from
 
-Standard attention grows with the *square* of the context length \(L\). For LLMs this is the painful part: context windows keep getting longer. Linear Attention brings that cost down from quadratic to linear.
+Consider a single attention head. Each token produces a query, a key, and a value, each a vector of dimension \(D\). Stacking one row per token gives three \(L\times D\) matrices.
 
-So where does the square come from? Take one attention head. Every token produces a query, a key, and a value vector of dimension \(D\). Stack them as rows and you get
-
-```math
-Q,\;K,\;V\in\mathbb{R}^{L\times D}.
-```
+<div class="la-blocks" data-la="blocks" data-spec='[[{"t":"Q","r":"L","c":"D","k":1},{"t":"K","r":"L","c":"D","k":2},{"t":"V","r":"L","c":"D","k":3}]]'></div>
 
 <div class="la-viz" data-la="shape"></div>
 
@@ -35,148 +31,130 @@ Attention is
 \operatorname{Attention}(Q,K,V)=\operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt D}\right)V.
 ```
 
-The weights come from \(QK^\top\). Multiplying an \(L\times D\) matrix by a \(D\times L\) matrix makes the inner dimension \(D\) disappear and leaves
+The weights come from \(QK^\top\). Multiplying \(Q\) by \(K^\top\) sums away the shared dimension \(D\) and leaves one score for every query-key pair:
 
-```math
-\underbrace{Q}_{L\times D}\;\underbrace{K^\top}_{D\times L}=\underbrace{QK^\top}_{L\times L}.
-```
+<div class="la-blocks" data-la="blocks" data-spec='[[{"t":"Q","r":"L","c":"D","k":1},"\\times",{"t":"K^\\top","r":"D","c":"L","k":2},"=",{"t":"QK^\\top","r":"L","c":"L","k":4}]]'></div>
 
-Every query is compared with every key: one score per token pair, \(L^2\) scores in total. Then exp is applied to each of them. **This \(L\times L\) matrix is the \(O(L^2)\) bottleneck.** Linear Attention wants to get rid of it.
+Softmax then exponentiates and normalizes each of these \(L^2\) scores. Time and memory for this matrix both grow as \(O(L^2)\). This is the term Linear Attention removes.
 
 <div class="la-viz" data-la="grid"></div>
 
-## 2. The core trick: associativity
+## 2. Reordering the product
 
-Look only at the shapes:
-
-```math
-\underbrace{Q}_{L\times D}\;\underbrace{K^\top}_{D\times L}\;\underbrace{V}_{L\times D}.
-```
-
-Matrix multiplication is associative, so we may multiply the *right* pair first:
+Set softmax aside for a moment and keep only the matrix products. Matrix multiplication is associative:
 
 ```math
 (QK^\top)V = Q(K^\top V).
 ```
 
-Now the intermediate result is different:
+Both sides produce the same result, but they pass through different intermediate matrices:
 
-```math
-\underbrace{K^\top}_{D\times L}\underbrace{V}_{L\times D}=\underbrace{K^\top V}_{D\times D},
-\qquad
-\underbrace{Q}_{L\times D}\underbrace{(K^\top V)}_{D\times D}=\underbrace{\text{output}}_{L\times D}.
-```
+<div class="la-blocks" data-la="blocks" data-spec='[["#Query-key product first"],[{"t":"Q","r":"L","c":"D","k":1},"\\times",{"t":"K^\\top","r":"D","c":"L","k":2},"=",{"t":"QK^\\top","r":"L","c":"L","k":4}],[{"t":"QK^\\top","r":"L","c":"L","k":4},"\\times",{"t":"V","r":"L","c":"D","k":3},"=",{"t":"Y","r":"L","c":"D","k":6}],["#Key-value product first"],[{"t":"K^\\top","r":"D","c":"L","k":2},"\\times",{"t":"V","r":"L","c":"D","k":3},"=",{"t":"K^\\top V","r":"D","c":"D","k":5}],[{"t":"Q","r":"L","c":"D","k":1},"\\times",{"t":"K^\\top V","r":"D","c":"D","k":5},"=",{"t":"Y","r":"L","c":"D","k":6}]]'></div>
 
-The output is still \(L\times D\), but the intermediate is \(D\times D\) instead of \(L\times L\). \(L\) is never squared; it stays linear. The cost goes from \(O(L^2D)\) to \(O(LD^2)\).
+Multiplying the query and key first creates an \(L\times L\) intermediate. Multiplying the key and value first creates a \(D\times D\) intermediate, and \(L\) is never squared. The cost changes from \(O(L^2D)\) to \(O(LD^2)\).
 
 <div class="la-viz" data-la="order"></div>
 
-Squaring \(D\) instead might look worrying, but it is a much better deal. A model's full hidden size is usually under ten thousand, and multi-head attention splits it further, so a head's \(D\) is typically 64 or 128. \(L\), on the other hand, is the context length, and modern models support up to a million tokens. Since \(L\gg D\), trading \(L\times L\) for \(D\times D\) is a huge win.
+\(D\) is now squared instead, but the trade is favorable. Head dimensions are typically 64 or 128, while context lengths reach hundreds of thousands of tokens and beyond. With \(L\gg D\), a \(D\times D\) intermediate is far smaller than an \(L\times L\) one.
 
-## 3. The catch: exp inside softmax
+## 3. Why softmax blocks the reordering
 
-There is a problem. Real attention is not \((QK^\top)V\). The scores pass through softmax, which means **exp wraps around \(QK^\top\)**:
+Real attention does not multiply \(QK^\top\) by \(V\) directly. Softmax first applies an exponential to every entry of \(QK^\top\) (normalization omitted):
 
 ```math
 \exp\!\left(QK^\top\right)V.
 ```
 
-With plain matrix products we could reorder freely. Once exp encloses the product of \(Q\) and \(K\), associativity no longer applies: there is no way to pull \(K\) out and pair it with \(V\) first.
+Associativity applies to products of matrices, not to a product enclosed in a nonlinear function. Switch the score grid in Section 1 to the exponentiated view: every cell holds \(\exp(q_i^\top k_j)\), with the query and the key locked together inside the exponential. \(K\) cannot be detached from \(Q\) and paired with \(V\) first.
 
-To use associativity, \(\exp(q^\top k)\) would have to split into a function of \(q\) times a function of \(k\):
+Reordering would require the exponential to split into separate functions of the query and the key:
 
 ```math
 \exp(q^\top k)\overset{?}{=}f(q)^\top g(k).
 ```
 
-The paper explains, in kernel language, that this is not feasible: the exact feature map for the exponential kernel is infinite-dimensional (Section 3.2.1). In plain words, **exp cannot be separated**, so it has to go.
+For the exponential, an exact split of this kind requires an infinite-dimensional feature map (paper, Section 3.2.1), so it cannot be computed this way. The exponential has to be replaced. Choosing a replacement starts with what the exponential contributes.
 
-Before removing it, ask why it was there in the first place. If we know what exp does for us, we can replace it with something else that does the same job.
+## 4. What the exponential contributes
 
-## 4. Why exp? To make weights positive
-
-Attention weights express **relevance**. exp turns any real number into a positive one, so every weight is positive. That removes an awkward question: what would a *negative* relevance even mean?
+Attention weights measure relevance. The exponential maps every real score to a positive number, so no key ever receives a negative weight. A negative relevance would have no sensible interpretation.
 
 <div class="la-viz" data-la="expsign"></div>
 
-Softmax then divides by the sum, so each query's weights add up to 1:
+Softmax then divides by the row sum so that each query's weights add up to one:
 
 ```math
 a_{ij}=\frac{\exp(q_i^\top k_j)}{\sum_{m}\exp(q_i^\top k_m)}.
 ```
 
-(The \(\sqrt D\) scaling is omitted from here on for readability.)
+The \(1/\sqrt D\) scaling is omitted from here on.
 
-So the requirement is simply: **relevance must be non-negative.** If we can achieve that without wrapping the dot product in exp, associativity becomes available again.
+The essential requirement is therefore **non-negative similarity**. A similarity that satisfies it and also splits into a query part and a key part makes the reordering legal.
 
-## 5. Linear Attention: apply the function first, then take the dot product
+## 5. Linear Attention: transform first, then compare
 
-The paper writes attention with a general similarity function:
+Attention can be written with a general similarity function:
 
 ```math
 y_i=\frac{\sum_{j=1}^{L}\operatorname{sim}(q_i,k_j)\,v_j}{\sum_{j=1}^{L}\operatorname{sim}(q_i,k_j)}.
 ```
 
-Softmax attention is the special case \(\operatorname{sim}(q,k)=\exp(q^\top k)\). Linear Attention chooses instead
+Softmax attention uses
 
 ```math
-\operatorname{sim}(q,k)=\phi(q)^\top\phi(k).
+\operatorname{sim}(q,k)=\exp(q^\top k).
 ```
 
-That is the whole content of the intimidating notation. \(\phi\) is just a function (not the empty set). **Apply the function to \(q\) and \(k\) separately first, and only then take the dot product.** Because the function is applied before the dot product, nothing wraps around the product anymore, and associativity works:
+Linear Attention uses
+
+```math
+\operatorname{sim}(q,k)=\phi(q)^\top\phi(k),
+```
+
+where \(\phi\) is a function applied to each vector separately. Because \(\phi\) acts on the query and the key individually, nothing encloses their product, and associativity applies again:
 
 ```math
 \big(\phi(Q)\,\phi(K)^\top\big)V=\phi(Q)\,\big(\phi(K)^\top V\big).
 ```
 
-Compare the two orders:
+<div class="la-blocks" data-la="blocks" data-spec='[[{"t":"\\phi(K)^\\top","r":"D","c":"L","k":2},"\\times",{"t":"V","r":"L","c":"D","k":3},"=",{"t":"S","r":"D","c":"D","k":5}],[{"t":"\\phi(Q)","r":"L","c":"D","k":1},"\\times",{"t":"S","r":"D","c":"D","k":5},"=",{"t":"Y","r":"L","c":"D","k":6}]]'></div>
 
-- **Usual order:** apply \(\phi\) to \(Q\) and \(K\), take \(\phi(Q)\phi(K)^\top\) (an \(L\times L\) matrix), normalize, multiply by \(V\).
-- **Reordered:** apply \(\phi\) to \(Q\) and \(K\), compute \(\phi(K)^\top V\) first (a \(D\times D\) matrix), then multiply by \(\phi(Q)\).
-
-The second order produces the same attention output without ever building the \(L\times L\) matrix.
+The \(D\times D\) matrix \(S=\phi(K)^\top V\) summarizes all keys and values. Every query reads from it, and no \(L\times L\) matrix is ever formed.
 
 <div class="la-viz" data-la="pipeline"></div>
 
-### The condition on \(\phi\)
+### Choosing \(\phi\)
 
-One constraint remains, and it comes straight from the previous section: **the dot product of the function outputs must be non-negative.** The paper states this as the only requirement on \(\operatorname{sim}\).
-
-The simplest way to guarantee it is to make every output coordinate of \(\phi\) positive. Then the dot product of two such vectors is a sum of positive terms. The paper uses
+The paper places a single requirement on the similarity: it must be non-negative. Making every output coordinate of \(\phi\) positive guarantees this, because the dot product of two positive vectors is a sum of positive terms. The paper uses
 
 ```math
 \phi(x)=\operatorname{elu}(x)+1
 =\begin{cases}x+1,&x>0,\\ e^{x},&x\le 0.\end{cases}
 ```
 
-ELU looks like ReLU, but on the negative side it flattens out just above \(-1\) instead of at 0. Adding 1 shifts the whole curve above zero. The paper prefers ELU to ReLU because ReLU's gradient is zero for all negative inputs.
+ELU equals the identity for positive inputs and decays smoothly toward \(-1\) for negative inputs. Adding one moves the whole curve above zero. The paper prefers ELU to ReLU, whose gradient is zero for every negative input.
 
 <div class="la-viz" data-la="phi"></div>
 
-So instead of *dot product, then exp* to make relevance positive, Linear Attention picks *a function whose dot product is guaranteed to be positive*.
+Two questions remain. Softmax also normalizes the weights: with \(\phi(K)^\top V\) computed first, how is each query's denominator obtained without returning to \(L^2\) work? And if this formulation is cheaper, why is softmax attention still in use? Section 6 answers the second question and Section 7 the first.
 
-This leaves two natural questions:
+## 6. The cost: weaker focus
 
-1. Softmax also **normalizes** the weights so they sum to 1. If we compute \(\phi(K)^\top V\) first, how do we normalize? Each query needs the sum over all keys, which seems to bring \(L^2\) back.
-2. If Linear Attention is this efficient, **why not replace every attention layer** with it?
+The reordering itself is exact. The loss comes from the step before it: replacing the exponential with \(\phi\) changes how weight is distributed across keys.
 
-## 6. Why not replace all attention? Because exp was doing more
-
-Associativity is an exact identity, so it is tempting to think nothing is lost. But the reordering is not where things change. **Swapping exp for \(\phi\) changes how weights are computed**, and that does cost quality.
-
-Standard attention first measures relevance with a dot product, *then amplifies it with exp*. Exponentiation turns differences in scores into ratios of weights:
+In softmax attention, the exponential is applied after the dot product, so differences in score become ratios of weight:
 
 ```math
 \frac{a_{a}}{a_{b}}=\frac{e^{s_a}}{e^{s_b}}=e^{\,s_a-s_b}.
 ```
 
-A score gap of 3 means a weight ratio of about 20. Strongly related query-key pairs receive most of the attention, and weakly related ones are pushed toward zero, effectively ignored. That sharp focus is exp's hidden strength.
+A score gap of 3 already gives a weight ratio of about 20. Strongly matching keys absorb most of the weight, and weak matches are effectively ignored.
 
 <div class="la-viz" data-la="weights"></div>
 
-Linear Attention's \(\phi(q)^\top\phi(k)\) has no exp applied to the score, so strongly related pairs are not amplified in the same way.
+\(\phi(q)^\top\phi(k)\) applies no comparable amplification to the score.
 
-Could we simply use exp as \(\phi\)? That is awkward too. Exponentiating \(q\) and \(k\) *before* they are compared amplifies the raw ingredients of relevance, not relevance itself. Two vectors that have little to do with each other can still yield a large dot product after both are blown up. In general,
+Using the exponential as \(\phi\) does not restore it. Exponentiating the query and the key separately, before comparison, amplifies their coordinates rather than their agreement:
 
 ```math
 \exp(q^\top k)\neq\exp(q)^\top\exp(k).
@@ -184,29 +162,31 @@ Could we simply use exp as \(\phi\)? That is awkward too. Exponentiating \(q\) a
 
 <div class="la-viz" data-la="amplify"></div>
 
-This is why Linear Attention tends to perform somewhat worse than standard attention. Section 9 shows how large the gap was in the paper's own experiments.
+In the example, a key pointing opposite to the query still receives a substantial score once both vectors are exponentiated first. This loss of focus is the main reason Linear Attention generally trails softmax attention in quality. Section 9 shows the size of the gap in the original experiments.
 
-## 7. Normalization in linear time: sum first
+## 7. Normalization in linear time
 
-Back to the first question. The denominator for query \(i\) is
-
-```math
-\sum_{j=1}^{L}\phi(q_i)^\top\phi(k_j).
-```
-
-Computed naively, every query visits every key again: \(O(L^2)\).
-
-The fix is a small trick: **add up the keys ahead of time.** In standard attention this is impossible, because exp is still waiting to be applied after each dot product. In Linear Attention, it does not matter whether we take the dot products and then sum, or sum and then take one dot product. The distributive law gives
+The denominator for query \(i\) is
 
 ```math
-\sum_{j=1}^{L}\phi(q_i)^\top\phi(k_j)=\phi(q_i)^\top\underbrace{\sum_{j=1}^{L}\phi(k_j)}_{z}.
+d_i=\sum_{j=1}^{L}\phi(q_i)^\top\phi(k_j).
 ```
 
-Sum the transformed keys once into a single \(D\)-dimensional vector \(z\). Every query's denominator is then one dot product with \(z\). The quadratic denominator becomes \(O(LD)\).
+Evaluated directly, every query revisits every key, which costs \(O(L^2)\).
+
+Softmax offers no way around this: each term \(\exp(q_i^\top k_j)\) depends on both the query and the key, so the keys cannot be combined before the query arrives. With \(\phi\), the query factors out of the sum:
+
+```math
+d_i=\phi(q_i)^\top\underbrace{\sum_{j=1}^{L}\phi(k_j)}_{z}.
+```
+
+<div class="la-blocks" data-la="blocks" data-spec='[[{"t":"\\phi(q_i)^\\top","r":"1","c":"D","k":1},"\\times",{"t":"z","r":"D","c":"1","k":2},"=",{"t":"d_i","r":"1","c":"1","k":6}]]'></div>
+
+The transformed keys are summed once into a single \(D\)-dimensional vector \(z\). Each query's denominator is then one dot product, and the total cost is \(O(LD)\).
 
 <div class="la-viz" data-la="denominator"></div>
 
-Putting numerator and denominator together gives the paper's Equation (5):
+Numerator and denominator together give the paper's Equation 5:
 
 ```math
 y_i^\top=\frac{\phi(q_i)^\top S}{\phi(q_i)^\top z},
@@ -214,23 +194,65 @@ y_i^\top=\frac{\phi(q_i)^\top S}{\phi(q_i)^\top z},
 S=\sum_{j=1}^{L}\phi(k_j)\,v_j^\top,\quad z=\sum_{j=1}^{L}\phi(k_j).
 ```
 
-\(S\) is the \(D\times D\) key-value summary from Section 2, and \(z\) is its normalization counterpart. Both are computed once and reused by every query.
+\(S\) and \(z\) summarize all keys and values. They are computed once and reused by every query.
 
-## 8. From the paper: attention becomes an RNN
+## 8. Generating text: Linear Attention as an RNN
 
-The sums above run over the whole sequence. A language model, however, must not look at future tokens. The paper handles this by summing only up to the current position, which turns the computation into a recurrence:
+So far, every query has used all \(L\) keys. A language model generating text cannot: when token \(i\) is produced, the tokens after it do not exist yet. Position \(i\) may only use positions \(1,\dots,i\). This restriction is called causal attention.
+
+### Softmax attention keeps every past key and value
+
+Generating token \(i\) with softmax attention compares its query with every earlier key through \(\exp(q_i^\top k_j)\), for \(j\le i\). The new query sits inside each exponential, so past keys and values cannot be merged in advance. All of them must be stored: this store is the **KV cache**. The cache, and the work for each new token, grow with every token generated.
+
+### Linear Attention keeps a running total
+
+With Linear Attention, restrict the sums of Equation 5 to the positions available so far:
 
 ```math
-S_i=S_{i-1}+\phi(k_i)\,v_i^\top,\qquad
-z_i=z_{i-1}+\phi(k_i),\qquad
+S_i=\sum_{j=1}^{i}\phi(k_j)\,v_j^\top,\qquad
+z_i=\sum_{j=1}^{i}\phi(k_j),\qquad
 y_i^\top=\frac{\phi(q_i)^\top S_i}{\phi(q_i)^\top z_i}.
 ```
 
-Each new token updates a fixed-size state \((S_i,z_i)\), and its query reads from that state. This is an RNN, which is where the title *Transformers are RNNs* comes from.
+Compare \(S_i\) with \(S_{i-1}\). The two sums are identical except for the newest term. Recomputing the sum is unnecessary: keep the previous total and add the new token's contribution.
 
-The practical difference shows up in generation. With softmax attention and a KV cache, each new token attends over every cached key and value, so per-token work grows with the context. With Linear Attention, each new token only touches a \(D\times D\) state, no matter how long the context is.
+```math
+S_i=S_{i-1}+\phi(k_i)\,v_i^\top,\qquad z_i=z_{i-1}+\phi(k_i),\qquad S_0=0,\;z_0=0.
+```
 
-## 9. From the paper: what the experiments showed
+<div class="la-blocks" data-la="blocks" data-spec='[[{"t":"S_i","r":"D","c":"D","k":5},"=",{"t":"S_{i-1}","r":"D","c":"D","k":5},"+",{"t":"\\phi(k_i)","r":"D","c":"1","k":2},"\\times",{"t":"v_i^\\top","r":"1","c":"D","k":3}]]'></div>
+
+A bank balance works the same way. Nobody re-adds every past transaction to find the current balance; the previous balance plus today's transaction is enough. The query appears only at the very end, through \(\phi(q_i)^\top S_i\), which is why past keys and values can be merged into \(S\) before any query arrives.
+
+<div class="la-blocks" data-la="blocks" data-spec='[[{"t":"\\phi(q_i)^\\top","r":"1","c":"D","k":1},"\\times",{"t":"S_i","r":"D","c":"D","k":5},"=",{"t":"\\text{numerator}","r":"1","c":"D","k":6}]]'></div>
+
+Each new token therefore takes three steps:
+
+1. **Write:** add \(\phi(k_i)v_i^\top\) to \(S\) and \(\phi(k_i)\) to \(z\).
+2. **Read:** multiply the state by the new query, giving \(\phi(q_i)^\top S_i\) and \(\phi(q_i)^\top z_i\).
+3. **Normalize:** divide the two to obtain \(y_i\).
+
+Step through the tokens below. The KV cache on the left grows by one entry per token. The state on the right changes values but never size, and its output matches attention computed directly over all tokens so far.
+
+<div class="la-viz" data-la="rnn"></div>
+
+### Why this is an RNN
+
+A recurrent neural network processes a sequence one element at a time while carrying a fixed-size hidden state. Each step combines the previous state with the new input:
+
+```math
+h_i=f\big(h_{i-1},\,x_i\big).
+```
+
+Causal Linear Attention has exactly this form. The hidden state is \((S_i,z_i)\), the input is the new token's key and value, and the update is addition. Hence the paper's title, *Transformers are RNNs*.
+
+The practical consequence is the cost per generated token. The KV cache grows by one key and one value per token, and reading it takes \(O(iD)\) work at step \(i\). The Linear Attention state is a \(D\times D\) matrix and a \(D\)-dimensional vector regardless of how many tokens have passed, so each token costs \(O(D^2)\) no matter how long the context is.
+
+During training, all tokens are available at once, so the prefix sums \(S_1,\dots,S_L\) are computed for every position in parallel as cumulative sums. The recurrent form matters at generation time.
+
+The fixed size is also a limitation: the entire past is compressed into \(D\times D\) numbers. Later variants built on this recurrence, such as DeltaNet, change how \(S\) is updated to make better use of that limited state.
+
+## 9. What the original experiments showed
 
 The paper evaluates image generation and speech recognition. Lower bits/dim and lower phoneme error rate (PER) are better.
 
@@ -245,26 +267,25 @@ The paper evaluates image generation and speech recognition. Lower bits/dim and 
 
 Sources: main paper, Tables 1 to 3.
 
-The pattern matches Section 6:
+The results match Section 6:
 
-- **MNIST:** nearly the same quality, slightly worse, with far higher throughput.
-- **CIFAR-10:** all models were trained for the same **7 days**. Linear Attention completed about three times as many epochs in that time and ended up with better bits/dim. This shows what speed buys under a fixed budget; it is not an equal-epoch comparison.
-- **Speech:** about 3.3× faster per epoch, but clearly worse accuracy than softmax.
+- **MNIST:** slightly worse quality, far higher throughput.
+- **CIFAR-10:** every model was trained for the same **7 days**. Linear Attention completed about three times as many epochs in that time and reached better bits/dim. The comparison shows what speed buys under a fixed budget; it is not an equal-epoch comparison.
+- **Speech:** about 3.3× faster per epoch, with clearly worse accuracy than softmax.
 
-The headline 4,462× needs context. It is measured against softmax *without* a KV cache. The supplement adds a softmax baseline that caches keys and values; against it, Linear Attention is about 56× faster on CIFAR-10 (17.85 versus 0.32 images/s). Generating one image at batch size 1 on a GPU, the gap shrinks to about 1.15× (61.3 s versus 70.4 s). Still a win, but the size of the win depends on the baseline and on how the GPU is used.
+The 4,462× figure is measured against softmax attention without a KV cache. Against a softmax baseline that caches keys and values (supplementary material), Linear Attention is about 56× faster on CIFAR-10 (17.85 versus 0.32 images/s). For a single image at batch size 1 on a GPU, the gap narrows to about 1.15× (61.3 s versus 70.4 s). The speedup is real, but its size depends on the baseline and on how fully the GPU is used.
 
 ## 10. Summary
 
-Linear Attention in one chain of reasoning:
-
 1. Attention is quadratic because \(QK^\top\) is an \(L\times L\) matrix.
-2. Associativity lets us compute \(K^\top V\) first, which is only \(D\times D\).
-3. exp wraps \(QK^\top\) and blocks that reordering.
-4. exp was there to keep relevance positive, so replace it with a positive feature function \(\phi\), applied *before* the dot product.
-5. The normalizer is handled by summing the keys first.
-6. The cost is quality: without exp, strongly related pairs are not amplified, so Linear Attention usually performs somewhat worse than softmax attention.
+2. Associativity allows \(K^\top V\) to be computed first, which is only \(D\times D\).
+3. Softmax's exponential encloses \(QK^\top\) and blocks the reordering.
+4. The exponential exists to keep similarity non-negative, so a positive feature map \(\phi\), applied before the dot product, replaces it.
+5. Summing the transformed keys first keeps normalization linear.
+6. In causal generation, the sums become a running state, and Linear Attention becomes an RNN with a fixed-size memory.
+7. The price is focus: without the exponential, strongly matching keys are not amplified, and quality usually falls somewhat below softmax attention.
 
-That trade-off explains why modern LLMs do not swap every attention layer for Linear Attention. Instead, each model uses its own tricks to keep the speed and recover the lost quality, which is a topic for the next post.
+Recent models therefore use Linear Attention selectively, combined with additional techniques to recover quality. Those techniques are the subject of a later article.
 
 ## References
 
