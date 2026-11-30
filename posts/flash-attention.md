@@ -38,7 +38,7 @@ Capacity is how much fits. Bandwidth is bytes moved per second. A memory-bound s
 For one head, the familiar computation is:
 
 ```math
-S=QK^\top/\sqrt d,\qquad P=\operatorname{softmax}(S),\qquad O=PV.
+S=\frac{QK^\top}{\sqrt d},\qquad P=\operatorname{softmax}(S),\qquad O=PV.
 ```
 
 S and P are \(N\times N\); O is \(N\times d\). A separated implementation writes S to HBM, reads it for softmax, writes P, then reads P for the multiplication by V.
@@ -68,190 +68,55 @@ But softmax needs the whole row's denominator. How can one tile be finished befo
 
 ## 4. Online Softmax
 
-Online softmax processes attention scores one block at a time without storing the full probability matrix. Three ideas make this possible: numerical rescaling, delayed normalization, and incremental accumulation.
+Tiling reads only part of a row at a time, but softmax needs a denominator covering **the whole row**. Online softmax solves this by keeping a small running summary instead of every probability.
 
-### Numerical Stability and Softmax Normalization
+### Rescaling and Normalization
 
-Attention mixes values V according to scores computed from Q and K. Softmax turns those scores into probabilities: exponentiate each score, then divide by the sum.
+Start with exponentiated weights \(\left[1,2,4,8\right]\). Two divisions serve different purposes:
 
-Suppose the scores are \([0,\ln2,\ln4,\ln8]\). Exponentiating gives **weights \([1,2,4,8]\)**. These are not probabilities yet: they add up to 15, not 1.
+- **Divide by the largest weight:** make the numbers smaller without changing their ratios.
+- **Divide by the sum of weights:** turn them into probabilities that add up to one.
 
-#### Sum Normalization
-
-Dividing each weight by 15 gives:
-
-```math
-[1/15,\;2/15,\;4/15,\;8/15].
-```
-
-These add up to 1. A value with twice the weight contributes twice as much to the output.
-
-But an implementation also needs to keep the numbers from getting too large. Exponentials grow quickly enough to overflow. That is the reason for a different division.
-
-#### Maximum-Based Rescaling
-
-The largest weight here is 8. Divide every weight by 8:
-
-```math
-[1,2,4,8]\quad\longrightarrow\quad[1/8,2/8,4/8,1].
-```
-
-The largest number is now 1, but the ratio is still **1:2:4:8**. These smaller weights still are not probabilities: their sum is \(15/8=1.875\), not 1.
-
-Now divide by their sum. For the second weight:
-
-```math
-\frac{2/8}{15/8}=\frac{2}{15}.
-```
-
-The 8 cancels. Shrinking all weights by the same factor does not change the final probabilities.
+Figure 6 keeps this entire path visible. Follow one weight through the highlighted boxes; the maximum-based division does **not** finish softmax.
 
 <div class="explainer" data-explainer="fa-normalize" data-mode="0"></div>
 
-**Divide by the largest weight to control the size of the numbers. Divide by the sum of weights to turn them into probabilities.** These are different operations with different jobs.
-
-#### Stable Exponentiation
-
-Computing a huge exponential and only then dividing would be too late to prevent overflow. Instead, subtract the maximum **score** m before exponentiating:
+In code, subtract the maximum score **before** exponentiating. This avoids creating huge numbers in the first place:
 
 ```math
 e^{s_j-m}=\frac{e^{s_j}}{e^m}.
 ```
 
-Because m is the largest score, \(e^m\) is the largest weight. **Subtracting the maximum score before exponentiating is equivalent to dividing the exponentiated weights by the largest weight.** It just avoids creating the huge numbers in the first place.
+### Delayed Normalization
 
-### Delayed Normalization of the Weighted Sum
-
-Take weights **[1, 2]** and values **[10, 20]**. Here each V is a single number to keep the example small.
-
-The usual description first turns the weights into probabilities, then multiplies by V:
+Attention needs the weighted average, not a stored list of probabilities. Because every term shares a denominator, divide only after adding the weighted values:
 
 ```math
-O=\frac{1}{3}\times10+\frac{2}{3}\times20.
+\frac{1}{3}\times10+\frac{2}{3}\times20
+=\frac{1\times10+2\times20}{1+2}
+=\frac{50}{3}.
 ```
 
-Both fractions have the same denominator. So multiply and add the numerators first, then divide just once:
+Keep just the **numerator \(u\)** (sum of weight times value) and **denominator \(\ell\)** (sum of weights). Shrinking both by the same factor leaves the answer unchanged. For vector values, the numerator is a vector and the denominator is still one number.
 
-```math
-O=\frac{1\times10+2\times20}{1+2}=\frac{50}{3}.
-```
+### Blockwise Accumulation
 
-This is ordinary addition of fractions. The denominator stays 3; it does not become 6.
+The example below processes two blocks: A has original weights \(\left[1,2\right]\) and values \(\left[10,20\right]\); B has weights \(\left[4,8\right]\) and values \(\left[30,40\right]\).
 
-Only two totals are needed:
-
-- **Numerator:** add up weight × V. Here it is 50.
-- **Denominator:** add up the weights. Here it is 3.
-
-As more values arrive, add their contributions to the two totals. Divide only after all values have been processed. **There is no need to finish and store every individual probability.**
-
-The maximum-based rescaling above does not change this. Divide both weights by their maximum, 2, and use [0.5, 1]:
-
-```math
-O=\frac{0.5\times10+1\times20}{0.5+1}
-=\frac{25}{1.5}=\frac{50}{3}.
-```
-
-The numerator and denominator shrink together, so their ratio stays the same.
-
-For the next section, call the numerator **u** and the denominator **ℓ** (lowercase ell). Then the final output is simply **O = u / ℓ**. When V is a vector, u is a vector too; every component is divided by the same scalar ℓ.
-
-### Blockwise Accumulation and Rescaling
-
-Now read the data in two blocks rather than all at once:
-
-- **Block A:** original weights [1, 2], values [10, 20].
-- **Block B:** original weights [4, 8], values [30, 40].
-
-“Original weights” means the exponentials before size control, used here only to explain the arithmetic. The implementation still subtracts the maximum score before exponentiating.
-
-#### Initial Block
-
-After reading only A, the largest weight is 2. Divide by 2 to get [0.5, 1]. This is the weighted-sum calculation above:
-
-```math
-\ell=0.5+1=1.5,\qquad u=0.5\times10+1\times20=25.
-```
-
-Keep the maximum score \(m=\ln2\) and these two totals. The individual scores and weights from A can now be discarded.
-
-#### Rescaling the Previous Accumulator
-
-B arrives with weights [4, 8]. The new largest weight is 8, so B will be calculated using weights divided by 8.
-
-But A's totals were calculated using weights divided by 2. **Do not add totals calculated on different scales.** First make A's totals look as if its weights had been divided by 8 all along.
-
-A has already been divided by 2. Multiplying by **2/8 = 1/4** finishes the adjustment:
-
-| Block A | Old scale: divide by 2 | New scale: divide by 8 |
-| --- | ---: | ---: |
-| First weight | 0.5 | 0.125 |
-| Second weight | 1 | 0.25 |
-| Denominator ℓ | 1.5 | 0.375 |
-| Numerator u | 25 | 6.25 |
-
-Every row on the right is the corresponding row on the left multiplied by 1/4.
-
-**The kernel does not need to recover the individual old weights. It multiplies the two saved totals by 1/4 directly.** Multiplying every term by the same factor and then adding is equivalent to multiplying the sum by that factor.
-
-This adjustment alone does not change A's weighted average: \(25/1.5=6.25/0.375\). It only changes the scale used to represent it.
-
-#### Accumulating the Next Block
-
-Divide B's original weights [4, 8] by 8 to get [0.5, 1]. B contributes:
-
-```math
-\text{denominator: }0.5+1=1.5,
-\qquad
-\text{numerator: }0.5\times30+1\times40=55.
-```
-
-Add those contributions to A's adjusted totals:
-
-```math
-\ell=0.375+1.5=1.875,\qquad u=6.25+55=61.25.
-```
-
-All blocks have now been processed. Finally divide:
-
-```math
-O=\frac{61.25}{1.875}=32.6667\ldots
-```
+A initially uses a largest-weight divisor of 2. When B raises that divisor to 8, **A's old totals must be multiplied by \(\frac{2}{8}=\frac14\) before B is added**. No old weight array is needed: applying a common multiplier to every term is the same as applying it to their sum.
 
 <div class="explainer" data-explainer="fa-online" data-mode="1"></div>
 
-The animation keeps the running numerator and denominator visible. Orange terms show the active calculation: first rescale the old totals, then add B's contributions, then write the updated totals. The individual old weights need not be recovered.
+The diagram keeps A, B, and the running summary connected. Orange marks the active calculation; its result moves into the summary. **Rescale the old totals, add the new block, then divide once at the end.** Do not normalize each block independently: that would erase their relative importance.
 
-As a check, processing everything at once gives the same answer:
-
-```math
-\frac{1\times10+2\times20+4\times30+8\times40}{1+2+4+8}
-=\frac{490}{15}=32.6667\ldots
-```
-
-### Running State and Update Rule
-
-“Online” means processing incoming blocks while updating a running summary. It has nothing to do with an internet connection. Each query row remembers just:
-
-1. **m:** the largest score seen so far, which determines the current scale.
-2. **ℓ:** the sum of weights on that scale.
-3. **u:** the sum of weight × V on that scale.
-
-If a new block raises the maximum, shrink the old totals to the new scale before adding the block. If the maximum does not increase, no adjustment is needed. Divide u by ℓ after the last block.
-
-**Do not apply softmax independently to each block and average the results.** That would give every block a probability total of 1 and lose their relative importance. Online softmax maintains one shared scale and one denominator for the entire row.
+“Online” means updating this summary as blocks arrive. Each query row retains its largest score \(m\), weight sum \(\ell\), and weighted-value sum \(u\). The final output is \(O=\frac{u}{\ell}\).
 
 <details>
-<summary>The same update in symbols</summary>
-
-The new maximum is m′. The scale adjustment is the old largest weight divided by the new largest weight:
+<summary>Update equations and implementation details</summary>
 
 ```math
-m'=\max(m,\max s_{\mathrm{new}}),\qquad
-\alpha=\frac{e^m}{e^{m'}}=e^{m-m'}.
+m'=\max(m,\max s_{\mathrm{new}}),\qquad \alpha=e^{m-m'}.
 ```
-
-Adjust the old totals, then add the new block:
 
 ```math
 \ell'=\alpha\ell+\sum_{j\in\mathrm{new}}e^{s_j-m'},
@@ -259,67 +124,30 @@ Adjust the old totals, then add the new block:
 u'=\alpha u+\sum_{j\in\mathrm{new}}e^{s_j-m'}V_j.
 ```
 
-Initialize from the first valid block and return u/ℓ after the last. These equations omit dropout and assume finite valid scores. Masked blocks require appropriate handling. With dropout, the denominator uses undropped weights; numerator contributions use the dropout mask and its scaling. Implementations can maintain an equivalent normalized output accumulator instead of u.
+If the maximum does not increase, the multiplier is one. Initialize from the first valid block; masked blocks require appropriate handling. These equations omit dropout: with dropout, the denominator uses undropped weights while the numerator applies the mask and its scaling. Implementations may keep an equivalent normalized output accumulator instead of the numerator.
 
 </details>
 
 ## 5. Backward Pass
 
-So far, the output has been computed without saving every probability. That completes the **forward pass**. Training also needs a **backward pass**, which calculates gradients: how changes in the inputs affect the loss.
-
-### Probability Weights in Gradient Computation
-
-Suppose:
-
-```math
-O=0.25V_1+0.75V_2.
-```
-
-Holding the weights fixed, increasing V₁ by 1 increases O by 0.25. Increasing V₂ by 1 increases O by 0.75. Those probabilities tell backward how strongly each V contributes.
-
-If the gradient arriving at O is g, the gradients for these values are \(0.25g\) and \(0.75g\). **Backward needs the mixing weights again.** This is the V-gradient example; the full backward pass also computes Q and K gradients.
-
-A conventional implementation saves the probability matrix P during forward and reads it during backward. For N tokens, P has N × N entries per head and batch element. Saving and reading it moves a lot of data.
+Forward computes the output; backward determines how each input affects the loss. If the output mixes two values with probabilities \(\frac14\) and \(\frac34\), those same probabilities determine how an incoming gradient reaches the values. **Backward therefore needs the mixing weights again.** The full calculation also produces gradients for Q and K.
 
 ### Tilewise Probability Recomputation
 
-**The comparison below is standard attention versus FlashAttention, not two settings within FlashAttention.** Backward needs the same probability weights P in both cases. What changes is where those weights come from.
+The comparison is **standard attention versus FlashAttention**, not two FlashAttention settings:
 
-#### Standard Attention: Read P from HBM
+- **Standard attention:** save the full probability matrix P in HBM during forward, then read the required tile during backward.
+- **FlashAttention:** do not save full P. Read Q/K and the saved row-normalization information, rebuild a small P tile, use it for gradients, and discard it.
 
-A conventional implementation computes P during forward and **saves the full matrix in HBM**, the GPU's large off-chip memory. During backward, it reads the required piece into on-chip working storage and uses it to compute gradients.
-
-This does not mean keeping the full P matrix cached in SRAM between forward and backward. SRAM is small working storage, not a place to retain this large matrix across the two passes.
-
-#### FlashAttention: Recompute a Small P Tile
-
-FlashAttention does **not save the full P matrix in HBM**. Instead, backward reads the required Q/K blocks and the row-normalization statistics saved during forward. It then:
-
-1. Recomputes the scores for one small tile from Q and K.
-2. Converts those scores into the original probabilities using the saved normalization statistics.
-3. Uses that P tile to compute gradient contributions.
-4. Discards the tile and repeats for the next one.
-
-**A small P tile temporarily exists on chip in both implementations. Standard attention fetches that tile from a saved matrix; FlashAttention creates it again by calculation.** The comparison buttons show these two implementations. They are not a cache-versus-recompute preference inside FlashAttention.
+**Both temporarily use a small P tile on chip.** One fetches it from HBM; the other recreates it. Neither keeps the full matrix cached in SRAM between forward and backward.
 
 <div class="explainer" data-explainer="fa-recompute"></div>
 
-The animation follows two entries from the same four-key example used in Section 4. Press **Play** or **Next** to watch the scores become weights, the weights become probabilities, and the probability tile contribute to gradients before being discarded. The scalar Q/K example and incoming gradient are illustrative; decimal labels are rounded.
-
-**The saved normalization information covers the entire query row, even though only two probabilities are being rebuilt.** It is not a separate softmax over the current tile. That is what preserves the original mixing proportions without saving the full P matrix.
+Follow the first two entries of a four-key row. The saved normalization information describes **all four keys**, even when only two probabilities are rebuilt. Normalizing just the current tile would give different probabilities. The scalar inputs and incoming gradient are illustrative; displayed decimals are rounded.
 
 ### Computation–Memory Trade-off
 
-The choice is not “do the same work” versus “do less work.” It is:
-
-- **Save and read:** move the large probability matrix to memory and back.
-- **Recompute:** do some extra arithmetic to recreate only the small tile currently needed.
-
-On a GPU, moving a large array can cost more time than repeating those calculations. Recomputing wins when that extra arithmetic costs less than the memory traffic it replaces.
-
-Q/K blocks are still read, and gradients are still written. Dropout also requires consistently regenerated masks. The saving is not zero memory traffic: it is avoiding the huge saved P matrix.
-
-**Online softmax keeps running totals instead of individual probabilities and updates those totals one block at a time. The backward pass recreates discarded probabilities only when needed.** All three serve the same goal: move less intermediate data.
+Recomputing does extra arithmetic, but can avoid an even more expensive write and read of the large probability matrix. Q/K reads and gradient writes still remain; dropout requires consistently regenerated masks. **The gain is less intermediate memory traffic, not zero memory traffic.**
 
 ## 6. Performance Analysis
 
