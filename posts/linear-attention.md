@@ -221,7 +221,9 @@ A common factor can be pulled out, just as \(2\times3+2\times5=2\times(3+5)\):
 z=[1,2]+[2,1]+[1,1]=[4,4],\qquad \phi(q)\cdot z=[1,2]\cdot[4,4]=12.
 ```
 
-This is the same 12 as the sum of the three separate scores. Whatever query arrives, its denominator is now a single dot product with \(z\).
+This is the same 12 as the sum of the three separate scores. Whatever query arrives, its denominator is now a single dot product with \(z\). Summing the keys takes \(O(LD)\) work once, and each query's dot product takes \(O(D)\), so all \(L\) denominators together cost \(O(LD)\) instead of \(O(L^2D)\).
+
+Softmax cannot do this. Its score \(e^{q\cdot k}\) cannot be split into the query times something that depends only on the key, so the query cannot be pulled out of the sum, and no pre-summed \(z\) exists. Every query must be compared with every key again.
 
 <div class="la-blocks" data-la="blocks" data-spec='[[{"t":"\\phi(q_i)^\\top","r":"1","c":"D","k":1},"\\times",{"t":"z","r":"D","c":"1","k":2},"=",{"t":"d_i","r":"1","c":"1","k":6}]]'></div>
 
@@ -295,23 +297,19 @@ S=\sum_{j=1}^{L}\phi(k_j)\,v_j^\top,\quad z=\sum_{j=1}^{L}\phi(k_j).
 
 ## 8. Generating text: Linear Attention as an RNN
 
-So far, every query has used all \(L\) keys. A language model generating text cannot: when token \(i\) is produced, the tokens after it do not exist yet. Position \(i\) may only use positions \(1,\dots,i\). This restriction is called causal attention.
+Section 7 assumed that every token is available from the start, so \(S\) and \(z\) could be added up in one pass. Text generation is different: tokens appear one at a time. When token \(i\) is being processed, the tokens after it do not exist yet, so the query of token \(i\) may only use tokens \(1,\dots,i\). This restriction is called causal attention.
 
-### Softmax attention keeps every past key and value
+\(S\) and \(z\) must therefore include only the tokens seen so far. With the same three tokens as in Section 7:
 
-Generating token \(i\) with softmax attention compares its query with every earlier key through \(\exp(q_i^\top k_j)\), for \(j\le i\). The new query sits inside each exponential, so past keys and values cannot be merged in advance. All of them must be stored: this store is the **KV cache**. The cache, and the work for each new token, grow with every token generated.
+| Step | New token | \(z\) so far | \(S\) so far | Read by |
+|---|---|---|---|---|
+| 1 | Token 1 | \([1,2]\) | \(A_1=\begin{bmatrix}1&0\\2&0\end{bmatrix}\) | \(\phi(q_1)\) |
+| 2 | Token 2 | \([1,2]+[2,1]=[3,3]\) | \(A_1+A_2=\begin{bmatrix}1&2\\2&1\end{bmatrix}\) | \(\phi(q_2)\) |
+| 3 | Token 3 | \([3,3]+[1,1]=[4,4]\) | \(A_1+A_2+A_3=\begin{bmatrix}3&4\\4&3\end{bmatrix}\) | \(\phi(q_3)\) |
 
-### Linear Attention keeps a running total
+### Keep the total, add the new token
 
-With Linear Attention, restrict the sums of Equation 5 to the positions available so far:
-
-```math
-S_i=\sum_{j=1}^{i}\phi(k_j)\,v_j^\top,\qquad
-z_i=\sum_{j=1}^{i}\phi(k_j),\qquad
-y_i^\top=\frac{\phi(q_i)^\top S_i}{\phi(q_i)^\top z_i}.
-```
-
-Compare \(S_i\) with \(S_{i-1}\). The two sums are identical except for the newest term. Recomputing the sum is unnecessary: keep the previous total and add the new token's contribution.
+At step 2, \(S\) is \(A_1+A_2\). At step 1 it was already \(A_1\). Nothing needs to be added up again: take the \(S\) already held and add \(A_2\). Step 3 works the same way, adding \(A_3\) to the \(S\) from step 2. The same holds for \(z\).
 
 ```math
 S_i=S_{i-1}+\phi(k_i)\,v_i^\top,\qquad z_i=z_{i-1}+\phi(k_i),\qquad S_0=0,\;z_0=0.
@@ -319,35 +317,49 @@ S_i=S_{i-1}+\phi(k_i)\,v_i^\top,\qquad z_i=z_{i-1}+\phi(k_i),\qquad S_0=0,\;z_0=
 
 <div class="la-blocks" data-la="blocks" data-spec='[[{"t":"S_i","r":"D","c":"D","k":5},"=",{"t":"S_{i-1}","r":"D","c":"D","k":5},"+",{"t":"\\phi(k_i)","r":"D","c":"1","k":2},"\\times",{"t":"v_i^\\top","r":"1","c":"D","k":3}]]'></div>
 
-A bank balance works the same way. Nobody re-adds every past transaction to find the current balance; the previous balance plus today's transaction is enough. The query appears only at the very end, through \(\phi(q_i)^\top S_i\), which is why past keys and values can be merged into \(S\) before any query arrives.
+A bank balance works the same way: the current balance is the previous balance plus today's transaction, with no need to re-add every past transaction.
+
+At each step, the new query reads the totals exactly as in Section 7:
+
+```math
+y_i^\top=\frac{\phi(q_i)^\top S_i}{\phi(q_i)^\top z_i}.
+```
 
 <div class="la-blocks" data-la="blocks" data-spec='[[{"t":"\\phi(q_i)^\\top","r":"1","c":"D","k":1},"\\times",{"t":"S_i","r":"D","c":"D","k":5},"=",{"t":"\\text{numerator}","r":"1","c":"D","k":6}]]'></div>
 
 Each new token therefore takes three steps:
 
-1. **Write:** add \(\phi(k_i)v_i^\top\) to \(S\) and \(\phi(k_i)\) to \(z\).
-2. **Read:** multiply the state by the new query, giving \(\phi(q_i)^\top S_i\) and \(\phi(q_i)^\top z_i\).
+1. **Write:** add the new token's table \(\phi(k_i)v_i^\top\) to \(S\), and its key \(\phi(k_i)\) to \(z\).
+2. **Read:** multiply the totals by the new query, giving \(\phi(q_i)^\top S_i\) and \(\phi(q_i)^\top z_i\).
 3. **Normalize:** divide the two to obtain \(y_i\).
 
-Step through the tokens below. The KV cache on the left grows by one entry per token. The state on the right changes values but never size, and its output matches attention computed directly over all tokens so far.
+Step through the tokens below. The first three tokens are the ones from Section 7, and a fourth is added. The state on the right changes values but never size, and its output matches attention computed directly over all tokens so far.
 
 <div class="la-viz" data-la="rnn"></div>
 
-### Why this is an RNN
+### Softmax cannot keep a running total
 
-A recurrent neural network processes a sequence one element at a time while carrying a fixed-size hidden state. Each step combines the previous state with the new input:
+As Section 7 showed, softmax's score \(e^{q\cdot k}\) does not let the query be pulled out of the sum. No running total can be kept. Each new query must be compared with every earlier key, so every past key and value has to be stored. This store is the **KV cache**.
+
+| | Softmax (KV cache) | Linear Attention (running totals) |
+|---|---|---|
+| Stored | Every past \(k_j\) and \(v_j\) | One \(S\) and one \(z\) |
+| After 1,000 tokens | 1,000 key-value pairs | Still one \(D\times D\) matrix and one length-\(D\) vector |
+| Work for a new token | Compare with all 1,000 past keys | One addition and one read |
+
+### Why it is called an RNN
+
+A recurrent neural network carries a fixed-size memory and updates it each time a new element of the sequence arrives:
 
 ```math
 h_i=f\big(h_{i-1},\,x_i\big).
 ```
 
-Causal Linear Attention has exactly this form. The hidden state is \((S_i,z_i)\), the input is the new token's key and value, and the update is addition. Hence the paper's title, *Transformers are RNNs*.
+Linear Attention in generation mode has exactly this shape. The memory is \((S_i,z_i)\), the new element is the token's key and value, and the update is addition. This is the meaning of the paper's title, *Transformers are RNNs*. Per-token cost is \(O(D^2)\) no matter how long the context is, compared with \(O(iD)\) for reading a KV cache at step \(i\).
 
-The practical consequence is the cost per generated token. The KV cache grows by one key and one value per token, and reading it takes \(O(iD)\) work at step \(i\). The Linear Attention state is a \(D\times D\) matrix and a \(D\)-dimensional vector regardless of how many tokens have passed, so each token costs \(O(D^2)\) no matter how long the context is.
+During training all tokens are known in advance, so the running totals \(S_1,\dots,S_L\) are computed for every position in parallel as cumulative sums. The step-by-step form matters at generation time.
 
-During training, all tokens are available at once, so the prefix sums \(S_1,\dots,S_L\) are computed for every position in parallel as cumulative sums. The recurrent form matters at generation time.
-
-The fixed size is also a limitation: the entire past is compressed into \(D\times D\) numbers. Later variants built on this recurrence, such as DeltaNet, change how \(S\) is updated to make better use of that limited state.
+The fixed size is also the limitation. The entire past is squeezed into a \(D\times D\) matrix, and as tokens accumulate their contributions blur together. Later variants built on this recurrence, such as DeltaNet, change how \(S\) is updated to make better use of that limited memory.
 
 ## 9. What the original experiments showed
 
@@ -379,7 +391,7 @@ The 4,462× figure is measured against softmax attention without a KV cache. Aga
 3. Softmax's exponential encloses \(QK^\top\) and blocks the reordering.
 4. The exponential exists to keep similarity non-negative, so a positive feature map \(\phi\), applied before the dot product, replaces it.
 5. Summing the transformed keys first keeps normalization linear.
-6. In causal generation, the sums become a running state, and Linear Attention becomes an RNN with a fixed-size memory.
+6. In text generation, the totals are built up one token at a time, so Linear Attention becomes an RNN with a fixed-size memory instead of a growing KV cache.
 7. The price is focus: without the exponential, strongly matching keys are not amplified, and quality usually falls somewhat below softmax attention.
 
 Recent models therefore use Linear Attention selectively, combined with additional techniques to recover quality. Those techniques are the subject of a later article.
