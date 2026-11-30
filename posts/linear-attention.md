@@ -6,8 +6,8 @@ description: "Where attention's quadratic cost comes from, how reordering a matr
 draft: false
 ---
 
-<link rel="stylesheet" href="/assets/linear-attention.css?v=2">
-<script type="module" src="/assets/linear-attention.js?v=2"></script>
+<link rel="stylesheet" href="/assets/linear-attention.css?v=3">
+<script type="module" src="/assets/linear-attention.js?v=3"></script>
 
 Self-attention compares every token with every other token. For a context of \(L\) tokens that means \(L^2\) comparisons: doubling the context quadruples the work. As context windows grow toward hundreds of thousands of tokens, this quadratic term dominates the cost of the model.
 
@@ -136,7 +136,7 @@ ELU equals the identity for positive inputs and decays smoothly toward \(-1\) fo
 
 <div class="la-viz" data-la="phi"></div>
 
-Two questions remain. Softmax also normalizes the weights: with \(\phi(K)^\top V\) computed first, how is each query's denominator obtained without returning to \(L^2\) work? And if this formulation is cheaper, why is softmax attention still in use? Section 6 answers the second question and Section 7 the first.
+Two questions remain. Softmax also normalizes the weights: with \(\phi(K)^\top V\) computed first, how is each query's denominator obtained without returning to \(L^2\) work? And if this formulation is cheaper, why is softmax attention still in use? Section 6 answers the second question, and Section 7 the first.
 
 ## 6. The cost: weaker focus
 
@@ -164,37 +164,134 @@ Using the exponential as \(\phi\) does not restore it. Exponentiating the query 
 
 In the example, a key pointing opposite to the query still receives a substantial score once both vectors are exponentiated first. This loss of focus is the main reason Linear Attention generally trails softmax attention in quality. Section 9 shows the size of the gap in the original experiments.
 
-## 7. Normalization in linear time
+## 7. Computing it fast: pre-summing keys and values
 
-The denominator for query \(i\) is
-
-```math
-d_i=\sum_{j=1}^{L}\phi(q_i)^\top\phi(k_j).
-```
-
-Evaluated directly, every query revisits every key, which costs \(O(L^2)\).
-
-Softmax offers no way around this: each term \(\exp(q_i^\top k_j)\) depends on both the query and the key, so the keys cannot be combined before the query arrives. With \(\phi\), the query factors out of the sum:
+The goal has not changed. For each query, the output is a weighted average of the values, weighted by how well the query matches each key:
 
 ```math
-d_i=\phi(q_i)^\top\underbrace{\sum_{j=1}^{L}\phi(k_j)}_{z}.
+y=\frac{\text{score}_1\,v_1+\text{score}_2\,v_2+\cdots+\text{score}_L\,v_L}{\text{score}_1+\text{score}_2+\cdots+\text{score}_L},
+\qquad
+\text{score}_j=\phi(q)\cdot\phi(k_j).
 ```
+
+This section is about computing that same number with less work. The running example uses three tokens and \(D=2\). All vectors are shown after \(\phi\) has been applied.
+
+| Token \(j\) | \(\phi(k_j)\) | \(v_j\) |
+|---|---|---|
+| 1 | \([1,2]\) | \([1,0]\) |
+| 2 | \([2,1]\) | \([0,1]\) |
+| 3 | \([1,1]\) | \([2,2]\) |
+
+### The direct way
+
+Take the query \(\phi(q)=[1,2]\). Compute each token's score, scale its value, and add:
+
+| Token \(j\) | \(\text{score}_j=\phi(q)\cdot\phi(k_j)\) | \(\text{score}_j\,v_j\) |
+|---|---|---|
+| 1 | \(1\cdot1+2\cdot2=5\) | \(5\,[1,0]=[5,0]\) |
+| 2 | \(1\cdot2+2\cdot1=4\) | \(4\,[0,1]=[0,4]\) |
+| 3 | \(1\cdot1+2\cdot1=3\) | \(3\,[2,2]=[6,6]\) |
+| Sum | \(12\) | \([11,10]\) |
+
+The output is \([11,10]/12\).
+
+The problem appears when the next query arrives: every score changes, so the whole table must be rebuilt. With 1,000 queries and 1,000 tokens, that is a million score computations.
+
+### What changes and what does not
+
+In the table, only the query changes from one computation to the next. The keys \(\phi(k_j)\) and values \(v_j\) are the same for every query. The idea is therefore to **combine the parts that never change ahead of time, and use the query only once, to read the combined result**.
+
+### The denominator: sum the keys
+
+The denominator is a sum of scores, and every term contains the same \(\phi(q)\):
+
+```math
+\phi(q)\cdot\phi(k_1)+\phi(q)\cdot\phi(k_2)+\phi(q)\cdot\phi(k_3).
+```
+
+A common factor can be pulled out, just as \(2\times3+2\times5=2\times(3+5)\):
+
+```math
+=\phi(q)\cdot\big(\phi(k_1)+\phi(k_2)+\phi(k_3)\big)=\phi(q)\cdot z.
+```
+
+\(z\) is simply the keys added together:
+
+```math
+z=[1,2]+[2,1]+[1,1]=[4,4],\qquad \phi(q)\cdot z=[1,2]\cdot[4,4]=12.
+```
+
+This is the same 12 as the sum of the three separate scores. Whatever query arrives, its denominator is now a single dot product with \(z\).
 
 <div class="la-blocks" data-la="blocks" data-spec='[[{"t":"\\phi(q_i)^\\top","r":"1","c":"D","k":1},"\\times",{"t":"z","r":"D","c":"1","k":2},"=",{"t":"d_i","r":"1","c":"1","k":6}]]'></div>
 
-The transformed keys are summed once into a single \(D\)-dimensional vector \(z\). Each query's denominator is then one dot product, and the total cost is \(O(LD)\).
-
 <div class="la-viz" data-la="denominator"></div>
 
-Numerator and denominator together give the paper's Equation 5:
+### The numerator: pack each token into a table
+
+The numerator needs more than the scores: each score must multiply its value. Summing only the keys is not enough; the values must be stored as well.
+
+For each token, build a small table, written \(A_j=\phi(k_j)\,v_j^\top\). This is a column vector times a row vector. The entry in row \(r\), column \(c\) is the \(r\)-th key coordinate times the \(c\)-th value coordinate. Row by row, each row is the value scaled by one coordinate of the key:
+
+```math
+A_1=\begin{bmatrix}1\\2\end{bmatrix}\begin{bmatrix}1&0\end{bmatrix}
+=\begin{bmatrix}1\cdot[1,0]\\2\cdot[1,0]\end{bmatrix}
+=\begin{bmatrix}1&0\\2&0\end{bmatrix}.
+```
+
+<div class="la-blocks" data-la="blocks" data-spec='[[{"t":"\\phi(k_j)","r":"D","c":"1","k":2},"\\times",{"t":"v_j^\\top","r":"1","c":"D","k":3},"=",{"t":"A_j","r":"D","c":"D","k":5}]]'></div>
+
+This table has a useful property: **reading it with any query produces that token's score times its value.** Multiplying the row vector \(\phi(q)\) by the table mixes the rows using the query's coordinates:
+
+```math
+[1,2]\,A_1=1\cdot[1,0]+2\cdot[2,0]=[5,0]=5\,v_1.
+```
+
+The 5 is exactly \(\phi(q)\cdot\phi(k_1)\). Mixing the rows computes the score and scales the value in one step.
+
+<div class="la-viz" data-la="outer"></div>
+
+The other two tokens give
+
+```math
+A_2=\begin{bmatrix}0&2\\0&1\end{bmatrix},\qquad A_3=\begin{bmatrix}2&2\\2&2\end{bmatrix}.
+```
+
+As with \(z\), add the tables ahead of time. Matrices are added entry by entry:
+
+```math
+S=A_1+A_2+A_3=\begin{bmatrix}3&4\\4&3\end{bmatrix}.
+```
+
+Reading \(S\) once with the query gives the full numerator:
+
+```math
+[1,2]\,S=1\cdot[3,4]+2\cdot[4,3]=[11,10].
+```
+
+This matches the direct table. The reason is the same as for \(z\): the query is a common factor, so reading the sum equals summing the reads, \(\phi(q)S=\phi(q)A_1+\phi(q)A_2+\phi(q)A_3=5v_1+4v_2+3v_3\).
+
+\(S\) is the same \(D\times D\) matrix as \(\phi(K)^\top V\) in Section 5, written one token at a time.
+
+<div class="la-viz" data-la="presum"></div>
+
+### How much work is saved
+
+| | Direct | Pre-summed |
+|---|---|---|
+| Preparation | None | Add each token once into \(z\) and \(S\) |
+| Per query | One score per token | One dot product with \(z\), one read of \(S\) |
+| 1,000 queries, 1,000 tokens | 1,000,000 scores | 1,000 additions and 1,000 reads |
+
+The work per query no longer depends on the number of tokens. The total grows linearly with \(L\) instead of quadratically, which is where the name Linear Attention comes from.
+
+Written generally, this is the paper's Equation 5:
 
 ```math
 y_i^\top=\frac{\phi(q_i)^\top S}{\phi(q_i)^\top z},
 \qquad
 S=\sum_{j=1}^{L}\phi(k_j)\,v_j^\top,\quad z=\sum_{j=1}^{L}\phi(k_j).
 ```
-
-\(S\) and \(z\) summarize all keys and values. They are computed once and reused by every query.
 
 ## 8. Generating text: Linear Attention as an RNN
 
