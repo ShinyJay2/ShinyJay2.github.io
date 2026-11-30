@@ -29,3 +29,9 @@
 .dev-diagram .dg-step{fill:var(--accent)}.dev-diagram .dg-stepn{fill:var(--bg);font-size:13px;font-weight:700}
 .dev-diagram .dg-layer rect{fill:var(--bg);stroke-width:2}.dev-diagram .dg-layer .why{fill:var(--muted);font-size:11px;font-style:italic}
 .dev-diagram .dg-layer.ip rect{stroke:var(--m-orange,#d9822b)}.dev-diagram .dg-layer.tcp rect{stroke:var(--viz-secondary,#0f8a7e)}.dev-diagram .dg-layer.tls rect{stroke:var(--m-green,#3c8d40)}.dev-diagram .dg-layer.http rect{stroke:var(--accent);fill:var(--code)}
+.dev-rest-line{font:15px ui-monospace,SFMono-Regular,Menlo,monospace;margin:18px 0 8px;overflow-wrap:anywhere;line-height:2}
+.dev-rest-line .seg{padding:3px 2px;border-bottom:3px solid}.dev-rest-line .method{border-color:var(--text);font-weight:700}.dev-rest-line .noun{border-color:var(--accent)}.dev-rest-line .id{border-color:var(--viz-secondary)}.dev-rest-line .query{border-color:var(--m-green,#3c8d40)}
+.dev-rest-read{font-size:13px;color:var(--muted);margin-bottom:6px}
+.dev-jwt-token{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;margin:16px 0;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px}
+.dev-jwt-token .h{color:var(--m-orange,#d9822b)}.dev-jwt-token .p{color:var(--accent)}.dev-jwt-token .s{color:var(--viz-secondary)}
+.dev-ok{color:var(--m-green,#3c8d40)}.dev-bad{color:var(--m-red,#c0392b)}

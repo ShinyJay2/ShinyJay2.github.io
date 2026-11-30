@@ -1,5 +1,5 @@
 ---
-title: "Development Study Day 1: How a Web Request Travels"
+title: "Day 1: HTTP, URLs, DNS, Ports, TCP, HTTPS, Network Layers, Proxies"
 date: "2026-11-24"
 category: "Development"
 series: "Development Study"

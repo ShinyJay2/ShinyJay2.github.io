@@ -108,7 +108,82 @@ function proxyWidget(el){
  el.querySelectorAll('input,select').forEach(x=>x.addEventListener('input',draw));draw();
 }
 
-const widgets={'dev-url':urlWidget,'dev-layers':layersWidget,'dev-tcp':tcpWidget,'dev-proxy':proxyWidget};
+
+// 5. REST URL builder: target noun, owner, id, conditions, and method.
+function restWidget(el){
+ const presets=[
+  {label:'Comments on post 3, newest first, page 2',a:'list',r:'comments',o:'posts',oid:3,id:1,sort:'latest',page:'2',tag:'',note:'A common wrong answer is GET /posts/2. A number in the path is always an id, so that URL asks for post 2, not page 2.'},
+  {label:'Delete the profile image of user 5',a:'delete',r:'profile-image',o:'users',oid:5,id:1,sort:'',page:'',tag:'',note:'A common wrong answer is DELETE /users/5. That URL names user 5, so it deletes the user, not the image.'},
+  {label:'Posts by user 10 tagged spring',a:'list',r:'posts',o:'users',oid:10,id:1,sort:'',page:'',tag:'spring',note:'GET /posts?userId=10&tag=spring is equally valid: it treats the author as a filter instead of a parent.'},
+  {label:'Delete comment 10',a:'delete',r:'comments',o:'',oid:1,id:10,sort:'',page:'',tag:'',note:'DELETE /comment?id=10 uses the right method, but an id that names one resource belongs in the path.'}];
+ const opt=(v,t)=>`<option value="${v}">${t}</option>`;
+ el.innerHTML=`<div class="viz-heading"><h3>Building a REST URL from a sentence</h3></div><p>Pick an example sentence or set the parts yourself: the target noun, what it belongs to, which one, any conditions, and the action. The URL is assembled in that order and read back in plain words.</p>
+ <div class="viz-controls"><label>Example<select data-pr aria-label="Example">${opt('','Custom')}${presets.map((p,i)=>opt(i,p.label)).join('')}</select></label>
+ <label>Action<select data-a aria-label="Action">${opt('list','Get a list')}${opt('read','Get one')}${opt('create','Create')}${opt('patch','Change some fields')}${opt('put','Replace entirely')}${opt('delete','Delete')}</select></label>
+ <label>Target noun<select data-r aria-label="Target noun">${opt('posts','posts')}${opt('comments','comments')}${opt('users','users')}${opt('profile-image','profile-image (one per user)')}</select></label>
+ <label>Belongs to<select data-o aria-label="Belongs to">${opt('','nothing')}${opt('users','a user')}${opt('posts','a post')}</select></label>
+ <label>Owner id <output></output><input type="range" min="1" max="12" value="3" data-oid aria-label="Owner id"></label>
+ <label>Target id <output></output><input type="range" min="1" max="12" value="1" data-id aria-label="Target id"></label>
+ <label>Sort<select data-sort aria-label="Sort">${opt('','none')}${opt('latest','latest')}</select></label>
+ <label>Page<select data-page aria-label="Page">${opt('','none')}${['1','2','3'].map(p=>opt(p,p)).join('')}</select></label>
+ <label>Tag<select data-tag aria-label="Tag">${opt('','none')}${opt('spring','spring')}${opt('http','http')}</select></label></div>
+ <div class="dev-rest" aria-live="polite"></div><div class="viz-result" aria-live="polite"></div>`;
+ const q=s=>el.querySelector(s),M={list:'GET',read:'GET',create:'POST',patch:'PATCH',put:'PUT',delete:'DELETE'},sing={posts:'post',comments:'comment',users:'user'};
+ let note='';
+ const set=p=>{q('[data-a]').value=p.a;q('[data-r]').value=p.r;q('[data-o]').value=p.o;q('[data-oid]').value=p.oid;q('[data-id]').value=p.id;q('[data-sort]').value=p.sort;q('[data-page]').value=p.page;q('[data-tag]').value=p.tag;note=p.note};
+ const draw=()=>{const a=q('[data-a]').value,r=q('[data-r]').value,o=q('[data-o]').value,oid=+q('[data-oid]').value,id=+q('[data-id]').value;
+  el.querySelectorAll('.viz-controls output').forEach((x,n)=>x.textContent=[oid,id][n]);
+  const singleton=r==='profile-image',owned=o&&o!==r,warn=[];
+  q('[data-oid]').disabled=!owned;q('[data-oid]').closest('label').style.opacity=owned?1:.4;
+  const item=!singleton&&['read','patch','put','delete'].includes(a);
+  q('[data-id]').disabled=!item;q('[data-id]').closest('label').style.opacity=item?1:.4;
+  const segs=[],words=[];
+  if(owned){segs.push(['noun',`/${o}`],['id',`/${oid}`]);words.push(`${o}`,`${sing[o]} ${oid}`)}
+  if(singleton&&!owned)warn.push('A profile image belongs to a user. Choose "a user" under Belongs to.');
+  segs.push(['noun',`/${r}`]);words.push(singleton?`the profile image of ${owned&&o==='users'?'that user':'it'}`:(owned?`that ${sing[o]}'s ${r}`:r));
+  if(item){segs.push(['id',`/${id}`]);words.push(`${sing[r]} ${id}`)}
+  if(singleton&&(a==='list'||a==='create'))warn.push('There is only one profile image per user, so it is read, replaced, or deleted directly; a list makes no sense.');
+  const qs=[['sort',q('[data-sort]').value],['page',q('[data-page]').value],['tag',q('[data-tag]').value]].filter(([,v])=>v);
+  if(qs.length&&a!=='list')warn.push('Sort, page, and filters narrow a list. They are ignored for a single resource or a write.');
+  const qstr=a==='list'&&qs.length?'?'+qs.map(([k,v])=>`${k}=${v}`).join('&'):'';
+  if(a==='delete'&&r==='users')warn.push(`This deletes user ${id} entirely, which in a real service closes the account.`);
+  q('.dev-rest').innerHTML=`<div class="dev-rest-line"><span class="seg method">${M[a]}</span> ${segs.map(([k,v])=>`<span class="seg ${k}">${esc(v)}</span>`).join('')}${qstr?`<span class="seg query">${esc(qstr)}</span>`:''}</div>
+  <div class="dev-rest-read">Read left to right: ${words.map(esc).join(' → ')}${qstr?` → filtered by ${esc(qs.map(([k,v])=>`${k} ${v}`).join(', '))}`:''}. Action: ${esc({list:'get the list',read:'get it',create:'create a new one in this collection',patch:'change only the fields sent',put:'replace it entirely',delete:'delete it'}[a])}.</div>`;
+  q('.viz-result').innerHTML=(warn.length?`<strong>Check:</strong> ${warn.map(esc).join(' ')}<br>`:'')+(note?esc(note):'Ids that name one resource go in the path; conditions on a list go in the query string, joined by &amp;.');};
+ q('[data-pr]').addEventListener('input',()=>{const v=q('[data-pr]').value;if(v!=='')set(presets[+v]);else note='';draw()});
+ el.querySelectorAll('.viz-controls input,.viz-controls select:not([data-pr])').forEach(x=>x.addEventListener('input',()=>{q('[data-pr]').value='';note='';draw()}));
+ set(presets[0]);q('[data-pr]').value='0';draw();
+}
+
+// 6. JWT: issue, tamper, verify with a real HMAC-SHA256 computed in the browser.
+function jwtWidget(el){
+ el.innerHTML=`<div class="viz-heading"><h3>Why an edited JWT is rejected</h3></div><p>The server issued a token for user 7 and signed it with a secret key that only the server holds. Change the user id inside the token, as a client could, and choose how the signature is produced. The server recomputes HMAC-SHA256 over the header and payload with its own key and compares. The key used here is a demonstration value.</p>
+ <div class="viz-controls"><label>userId written in the token <output></output><input type="range" min="1" max="12" value="7" data-u aria-label="userId in the token"></label>
+ <label>Signature attached<select data-sig aria-label="Signature attached"><option value="orig">The original signature from the server</option><option value="leak">Re-signed by an attacker who stole the key</option><option value="guess">Re-signed with a guessed key</option></select></label></div>
+ <div class="dev-jwt" aria-live="polite"></div><div class="viz-result" aria-live="polite"></div>`;
+ const q=s=>el.querySelector(s),enc=new TextEncoder();
+ const b64u=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ const b64s=s=>b64u(enc.encode(s));
+ const SECRET='demo-server-secret-key',HEADER=b64s('{"alg":"HS256","typ":"JWT"}'),EXP=1764550800;
+ const pay=u=>b64s(`{"userId":${u},"exp":${EXP}}`);
+ const sign=async(data,key)=>{const k=await crypto.subtle.importKey('raw',enc.encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);return b64u(new Uint8Array(await crypto.subtle.sign('HMAC',k,enc.encode(data))))};
+ let seq=0;
+ const draw=async()=>{const u=+q('[data-u]').value,mode=q('[data-sig]').value,my=++seq;q('.viz-controls output').textContent=u;
+  if(!globalThis.crypto?.subtle){q('.viz-result').textContent='This browser does not expose Web Crypto here, so signatures cannot be computed.';return}
+  const P=pay(u),orig=await sign(`${HEADER}.${pay(7)}`,SECRET);
+  const attached=mode==='orig'?orig:await sign(`${HEADER}.${P}`,mode==='leak'?SECRET:'guess-123');
+  const expected=await sign(`${HEADER}.${P}`,SECRET);if(my!==seq)return;
+  const ok=expected===attached,short=s=>s.slice(0,18)+'…';
+  q('.dev-jwt').innerHTML=`<div class="dev-jwt-token"><span class="h">${HEADER}</span>.<span class="p">${P}</span>.<span class="s">${attached}</span></div>
+  <table class="viz-table"><tbody><tr><th>Header</th><td><code>{"alg":"HS256","typ":"JWT"}</code></td></tr><tr><th>Payload</th><td><code>{"userId":${u},"exp":${EXP}}</code> <span class="muted">(anyone can decode this)</span></td></tr>
+  <tr><th>Attached signature</th><td><code>${short(attached)}</code></td></tr><tr><th>Server recomputes</th><td><code>${short(expected)}</code> = HMAC-SHA256(header.payload, server key)</td></tr></tbody></table>`;
+  const why=ok?(mode==='leak'&&u!==7?`The attacker had the real key, so the forged token for user ${u} is indistinguishable from a genuine one. This is why a leaked key must be replaced immediately, which invalidates every token already issued.`:'The payload is exactly what the server signed, so the signatures match.')
+   :(mode==='orig'?`The payload now says user ${u}, but the signature was computed for user 7. Without the server's key a matching signature cannot be produced. Only this edited request is rejected; the original token still works.`:'A guessed key produces a different signature, so the forgery is detected.');
+  q('.viz-result').innerHTML=`<strong class="${ok?'dev-ok':'dev-bad'}">${ok?`Accepted: request handled as user ${u}`:'Rejected: 401 Unauthorized'}</strong><br>${esc(why)}`;};
+ el.querySelectorAll('input,select').forEach(x=>x.addEventListener('input',draw));draw();
+}
+
+const widgets={'dev-url':urlWidget,'dev-layers':layersWidget,'dev-tcp':tcpWidget,'dev-proxy':proxyWidget,'dev-rest':restWidget,'dev-jwt':jwtWidget};
 document.querySelectorAll('.explainer[data-explainer]').forEach(el=>widgets[el.dataset.explainer]?.(el));
 
 // Static diagrams (no controls). Drawn as SVG so colors follow the light and dark themes.
@@ -141,6 +216,14 @@ const diagrams={
   g+=D.box(318,64,152,48,'shop.com','internet server')+D.box(318,144,152,48,'news.com','internet server');
   g+=`<text class="dg-note" x="130" y="232" text-anchor="middle">hidden: which employee asked</text><text class="dg-note" x="394" y="218" text-anchor="middle">both see requests from</text><text class="dg-note" x="394" y="233" text-anchor="middle">198.51.100.7 (the proxy)</text>`;
   return D.svg(480,248,g,'Forward proxy: employee PCs inside the company network send requests through the proxy, so internet servers see only the proxy address');},
+ auth(){let g='';const lab=(x,y,l1,l2)=>`<text class="dg-label" x="${x}" y="${y-20}" text-anchor="middle">${l1}</text><text class="dg-label" x="${x}" y="${y-7}" text-anchor="middle">${l2}</text>`;
+  const row=(y,name,c,cs,l1,l2,store,ss,m1,m2,note)=>{g+=`<text class="dg-label" x="10" y="${y-14}" style="font-weight:600">${name}</text>`;
+   g+=D.box(10,y,112,52,c,cs)+D.box(200,y,100,52,'Server','','hl')+D.box(370,y,104,52,store,ss,'os');
+   g+=D.arrow(122,y+26,198,y+26)+lab(160,y+26,l1,l2)+D.arrow(300,y+26,368,y+26)+lab(334,y+26,m1,m2);
+   g+=`<text class="dg-note" x="250" y="${y+74}" text-anchor="middle">${note}</text>`;};
+  row(34,'Session','Browser','holds session ID','Cookie:','SESSIONID','Session store','DB or Redis','look up','the ID','trusts it because the ID is in its store');
+  row(156,'JWT','App','holds signed token','Bearer','token','Secret key','inside the server','recompute','signature','trusts it because its own key made the signature');
+  return D.svg(480,240,g,'Session: browser sends a session ID cookie and the server looks it up in a store. JWT: app sends a signed token and the server checks the signature with its secret key, with no lookup');},
  reverse(){let g=D.zone(224,8,250,232,'shop.com servers');
   [0,1,2].forEach(i=>{g+=D.box(8,36+i*66,104,48,'User',`browser ${i+1}`);g+=D.arrow(112,60+i*66,236,112+i*16)});
   g+=D.box(238,100,86,56,'nginx','reverse proxy','hl');
