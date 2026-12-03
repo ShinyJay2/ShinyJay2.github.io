@@ -449,11 +449,11 @@ input[type=range]:focus-visible{outline:1px dotted var(--accent);outline-offset:
 /* 4. ink on paper */
 body,.article,.bio{color:#2b2722!important}.article p,.article li,.bio p{text-shadow:0 0 .6px rgba(43,39,34,.45)}
 
-/* ===== Vibrant highlights ===== */
-:root{--accent:#3d7a1f!important;--olive:#5c9a2a}
-.article a,.bio a,.note p a{color:#3d7a1f!important;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'6'%20viewBox%3D'0%200%2040%206'%3E%3Cpath%20d%3D'M0%203%20Q5%200.5%2010%203%20T20%203%20T30%203%20T40%203'%20fill%3D'none'%20stroke%3D'%235c9a2a'%20stroke-width%3D'1.6'%20stroke-linecap%3D'round'%2F%3E%3C%2Fsvg%3E") repeat-x 0 100%/20px 4px!important}
-.article a:hover,.bio a:hover{color:#2c5c14!important}
-.article strong,.bio strong{background:linear-gradient(104deg,rgba(232,170,60,0) 1%,rgba(232,170,60,.55) 3%,rgba(232,170,60,.45) 94%,rgba(232,170,60,0) 97%) 0 62%/100% 58% no-repeat!important}
-.tags,.filter[aria-pressed=true],.nav-links a[aria-current=page]{color:#3d7a1f!important}
-.repo-stars{color:#d48a1c!important}.repo-stars svg{fill:#d48a1c!important}
-::selection{background:#f3d28f;color:#2b2722}
+/* ===== Vibrant highlights: warm brown links, yellow highlighter ===== */
+:root{--accent:#7a5426!important;--olive:#b8925a}
+.article a,.bio a,.note p a{color:#7a5426!important;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'6'%20viewBox%3D'0%200%2040%206'%3E%3Cpath%20d%3D'M0%203%20Q5%200.5%2010%203%20T20%203%20T30%203%20T40%203'%20fill%3D'none'%20stroke%3D'%23b8925a'%20stroke-width%3D'1.6'%20stroke-linecap%3D'round'%2F%3E%3C%2Fsvg%3E") repeat-x 0 100%/20px 4px!important}
+.article a:hover,.bio a:hover{color:#553913!important}
+.article strong,.bio strong{background:linear-gradient(104deg,rgba(250,215,60,0) 1%,rgba(250,215,60,.62) 3%,rgba(250,215,60,.5) 94%,rgba(250,215,60,0) 97%) 0 62%/100% 58% no-repeat!important}
+.tags,.filter[aria-pressed=true],.nav-links a[aria-current=page]{color:#7a5426!important}
+.repo-stars{color:#c89a2a!important}.repo-stars svg{fill:#c89a2a!important}
+::selection{background:#f8e28a;color:#2b2722}
