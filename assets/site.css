@@ -440,3 +440,11 @@ input[type=range]:focus-visible{outline:1px dotted var(--accent);outline-offset:
 .la-blocks .la-bmat{background-color:color-mix(in srgb,var(--c) 28%,transparent)!important;border:1.3px solid var(--c)!important}
 .fx-fill rect{fill-opacity:.45!important}.fx-fill.fx-faint rect{fill-opacity:.25!important}.fx-fill-y rect{fill-opacity:.45!important}
 .fx-bars path{fill-opacity:.32!important}.fx-mesh path{fill-opacity:.16!important;stroke-opacity:.7!important}.fx-halo{opacity:.28!important}
+
+/* ===== Handwritten touches (font unchanged) ===== */
+/* 1. wavy pen underline on links */
+.article a,.bio a,.note p a{text-decoration:none!important;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'6'%20viewBox%3D'0%200%2040%206'%3E%3Cpath%20d%3D'M0%203%20Q5%200.5%2010%203%20T20%203%20T30%203%20T40%203'%20fill%3D'none'%20stroke%3D'%23768064'%20stroke-width%3D'1.3'%20stroke-linecap%3D'round'%2F%3E%3C%2Fsvg%3E") repeat-x 0 100%/20px 4px;padding-bottom:3px}
+/* 3. highlighter on bold text */
+.article strong,.bio strong{background:linear-gradient(104deg,rgba(181,158,125,0) 1%,rgba(181,158,125,.38) 3%,rgba(181,158,125,.30) 94%,rgba(181,158,125,0) 97%) 0 62%/100% 58% no-repeat;border-radius:.6em .25em .7em .3em;padding:0 .12em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+/* 4. ink on paper */
+body,.article,.bio{color:#2b2722!important}.article p,.article li,.bio p{text-shadow:0 0 .6px rgba(43,39,34,.45)}
