@@ -396,3 +396,9 @@ input[type=range]::-moz-range-track{height:1px;background:#cfcfcf;border:0}
 input[type=range]::-moz-range-progress{height:1px;background:var(--accent)}
 input[type=range]::-moz-range-thumb{width:9px;height:9px;border-radius:50%;background:var(--accent);border:0;box-shadow:none}
 
+
+/* ===== Navy highlights (replaces purple) ===== */
+:root,html:not([data-theme=dark]){--accent:#1f3a6e!important;--muted:#636a77!important;--line:#e2e6ed!important;--code:#f4f6f9!important;--text:#121722!important}
+:is(.explainer,.fx,.la-viz,.la-blocks,.dev-diagram,[data-figure],.fx-controls,.viz-controls),html:not([data-theme=dark]) .explainer{--accent:#1f3a6e!important;--m-purple:#1f3a6e!important}
+.la-k4{--c:#1f3a6e!important}
+::selection{background:#dbe3f1;color:#121722}
