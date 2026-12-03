@@ -457,3 +457,8 @@ body,.article,.bio{color:#2b2722!important}.article p,.article li,.bio p{text-sh
 .tags,.filter[aria-pressed=true],.nav-links a[aria-current=page]{color:#7a5426!important}
 .repo-stars{color:#c89a2a!important}.repo-stars svg{fill:#c89a2a!important}
 ::selection{background:#f8e28a;color:#2b2722}
+
+/* ===== Code boxes: beige ===== */
+:root{--code:#F1EADA!important}
+.article pre,.article :not(pre)>code{background:#F1EADA!important;border-color:#e2d6bd!important}
+/* end code boxes */
