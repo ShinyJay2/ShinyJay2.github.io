@@ -18,10 +18,11 @@ The reference style is the convexita explainers ("What is a Lagrange multiplier?
 
 **Look**
 
-- Light paper ground with very thin lines. Surfaces are fine blue wireframe meshes (hairline strokes, light translucent fill), axes are thin gray lines with small italic serif labels (`x`, `y`, `z`), and a faint floor grid fades toward the edges.
-- One accent hue for the subject (blue), near-black for the constraint or reference object, and a second hue only when two quantities must be told apart (for example `∇f` vs `∇g`). Color means the same symbol throughout the post, in the scene and in the equations.
+- Use the site palette, not the reference video's blue. Read colors from CSS variables so both themes work: `--accent` for the subject (purple `#8f378a` in light, `#c586c0` in dark), `--viz-secondary` for a second quantity (teal `#19747b` in light, `#73c6c1` in dark), `--text` for constraints and reference objects, `--muted` and `--line` for axes and grids, and `--code` or `--bg` for the ground.
+- Quiet ground with very thin lines. Surfaces are fine wireframe meshes in the accent (hairline strokes, light translucent fill), axes are thin gray lines with small italic serif labels (`x`, `y`, `z`), and a faint floor grid fades toward the edges.
+- One accent hue for the subject, the text color for the constraint or reference object, and the secondary hue only when two quantities must be told apart (for example `∇f` vs `∇g`). Color means the same symbol throughout the post, in the scene and in the equations.
 - Points are small solid dots with a pale halo. Vectors are thin arrows with small heads, labelled at the tip in serif math.
-- A dark-ground variant (deep navy, light grid lines) suits transformations of the plane, like the Jacobian grid warp. Both variants must exist in both site themes.
+- Grid-warp scenes, like the Jacobian example, use the same variables: in the light theme a light ground with a muted grid, in the dark theme the site's charcoal ground (`#1e1e1e` family) with a light grid. Do not hard-code a navy ground or any color outside the palette.
 - Text in the scene is minimal: a one-line serif caption at the top that narrates the current step ("Now add a constraint.", "Grow a circle until it first touches the line."), a KaTeX equation under the scene, and a small monospace readout in a corner with live values (`(x, y) = (1.52, -1.69)`, `f = 13.89`, `λ = 4.00`).
 
 **Sequence**
