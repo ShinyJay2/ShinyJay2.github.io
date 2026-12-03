@@ -393,13 +393,14 @@ body{background:transparent!important}
 .top{background:transparent!important}
 .theme{display:none!important}
 :root{--accent:#4C583E!important;--viz-secondary:#768064!important;--line:#DADED8!important;--code:#e6e9e3!important;--panel:#eef0ec!important;--olive:#768064;--moss:#2C3424}
-:is(.explainer,.fx,.la-viz,.la-blocks,.dev-diagram,[data-figure],.fx-controls,.viz-controls){--accent:#584738!important;--viz-secondary:#B59E7D!important;--line:#ddd3c1!important;--code:#F1EADA!important;--panel:#F7F2E7!important;
- --m-purple:#584738!important;--m-orange:#B59E7D!important;--m-teal:#AAA396!important;--m-green:#AAA396!important;--m-red:#584738!important}
+:is(.explainer,.fx,.la-viz,.la-blocks,.dev-diagram,[data-figure],.fx-controls,.viz-controls){--accent:#584738!important;--viz-secondary:#768064!important;--line:#dcdad0!important;--code:#F1EADA!important;--panel:#F4F3EC!important;
+ --m-purple:#2C3424!important;--m-teal:#4C583E!important;--m-green:#768064!important;--m-orange:#B59E7D!important;--m-red:#584738!important}
+/* block equation colors: browns and greens */
+.la-k1{--c:#584738!important}.la-k2{--c:#4C583E!important}.la-k3{--c:#B59E7D!important}.la-k4{--c:#768064!important}.la-k5{--c:#959581!important}.la-k6{--c:#AAA396!important}
 .explainer{background:rgba(255,254,251,.72)!important;border-color:#e3d9c6!important;box-shadow:none!important}
 .explainer :is(.viz-controls,.viz-result,.lora-terms){background:#F7F2E7!important;border-color:#e3d9c6!important}
 .explainer :is(.viz-table td,.viz-table th){border-color:#e3d9c6!important}
 .viz-plot .density{stroke:var(--accent)!important}
-.la-k6{--c:var(--viz-secondary)!important}
 .article a,.bio a{text-decoration:underline;text-decoration-color:var(--olive);text-decoration-thickness:1px;text-underline-offset:3px}
 .repo-stars{color:var(--olive)!important}.repo-stars svg{fill:var(--olive)!important}
 ::selection{background:#DADED8;color:#2C3424}
@@ -414,3 +415,4 @@ input[type=range]::-moz-range-thumb{width:9px;height:9px;border-radius:50%;backg
 input[type=range]:focus-visible{outline:1px dotted var(--accent);outline-offset:4px}
 /* slimmer figure strokes */
 .fx-curve{stroke-width:1.3!important}.fx-vec-b{stroke-width:1.2!important}.fx-ref{stroke-width:.9!important}
+.la-bmat{background-color:color-mix(in srgb,var(--c) 14%,transparent)!important;border-color:var(--c)!important}
