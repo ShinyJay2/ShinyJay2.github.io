@@ -171,7 +171,7 @@ function devLayers(host) {
       out.push(seg([140, 258], [500, 258], 'fxd-ln d'));
       [270, 370].forEach(x => out.push(`<circle class="fxd-box${side === -1 ? ' on' : ''}" cx="${x}" cy="258" r="9"/>`, T(x, 284, 'router', 'fxd-s', mid)));
       // packet, built from the inside out
-      const encrypted = tls && st >= 1 && st <= 6, cx = lerp(285, 355, s.pos), ws = [tls ? s.w2 : 0, s.w3, s.w4];
+      const encrypted = tls && st >= 1 && st <= 6, cx = 320, ws = [tls ? s.w2 : 0, s.w3, s.w4];
       const info = [['TLS', 'encrypted payload'], ['TCP', 'port 52341 → 443, seq 1001'], ['IP', '192.168.0.5 → 203.0.113.10']];
       const sum = (i, j) => ws.slice(i, j).reduce((x, v) => x + v, 0), top = 18 * sum(0, 3), y0 = 150 - (54 + 26 * sum(0, 3)) / 2;
       [2, 1, 0].forEach(i => {
