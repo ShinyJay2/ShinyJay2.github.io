@@ -116,7 +116,7 @@ v_0=0.5+1.22+0.9(1)(-0.22)
 
 The first ratio was 2, but its immediate error was multiplied by only 1. The final error was also multiplied by 1 locally, then reduced by the intermediate trace coefficient 0.5 as it traveled backward.
 
-<div class="explainer" data-explainer="rl-vtrace"></div>
+<div data-figure="rl-vtrace" data-module="fig-rl-b"></div>
 
 ## The same calculation as a backward recursion
 

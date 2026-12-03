@@ -70,7 +70,7 @@ Neither loss is universally better.
 
 <!-- visual:l1 -->
 
-<div class="explainer" data-explainer="l1"></div>
+<div data-figure="jepa-l1" data-module="fig-ssl"></div>
 
 ## 2. Why do we need an EMA target encoder?
 
@@ -160,7 +160,7 @@ Also, averaging parameters is not exactly the same as averaging predictions from
 
 <!-- visual:ema -->
 
-<div class="explainer" data-explainer="ema"></div>
+<div data-figure="jepa-ema" data-module="fig-ssl"></div>
 
 ## 5. EMA and stop-gradient are different
 

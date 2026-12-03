@@ -41,7 +41,7 @@ Three points are easy to get wrong:
 - When the port is omitted, the browser uses the protocol's default: **80 for http, 443 for https**.
 - Typing an address into the address bar always sends **GET**. The address bar can only ask to read. POST comes from a page or app submitting data, such as a sign-up form, which is why POST APIs are tested with tools like Postman or curl.
 
-<div class="explainer" data-explainer="dev-url"></div>
+<div data-figure="dev-url" data-module="fig-dev"></div>
 
 Computers find each other by numeric **IP addresses** such as `223.130.200.104`, not by names. **DNS** translates a name into an IP address, like a phone book. Because DNS only translates, a client that already knows the IP address can connect even when DNS fails (some large sites refuse direct IP access for security reasons, but the principle holds). The IP address identifies the machine; the **port** identifies the program on it: 80 for HTTP, 443 for HTTPS, 3306 for MySQL, and 8080 for a Spring Boot application by default.
 
@@ -89,7 +89,7 @@ On the server, the layers are removed in reverse order:
 
 The response travels the same way in the opposite direction.
 
-<div class="explainer" data-explainer="dev-layers"></div>
+<div data-figure="dev-layers" data-module="fig-dev"></div>
 
 Because each layer reads only its own header, the layers are independent: HTTP does not care whether bytes travel over Wi-Fi or LTE, and IP does not care what the payload is. Spring works only at the HTTP layer; the operating system and the web server software handle TCP, TLS, and IP, so application code receives an already unwrapped `GET /posts/3`.
 
@@ -135,7 +135,7 @@ A connection is identified by four values: **(local IP, local port, remote IP, r
 
 TCP also performs **flow control**, sending only as much as the receiver can absorb, and **congestion control**, slowing down when the network is congested.
 
-<div class="explainer" data-explainer="dev-tcp"></div>
+<div data-figure="dev-tcp" data-module="fig-dev"></div>
 
 ### UDP
 
@@ -279,4 +279,4 @@ nginx does not let the original request pass through. It becomes a client itself
 
 In one sentence: a forward proxy **sends requests on behalf of clients** and hides the clients; a reverse proxy **receives requests on behalf of servers** and hides the servers. The mechanical action is identical; what differs is who deploys the proxy and whom it serves.
 
-<div class="explainer" data-explainer="dev-proxy"></div>
+<div data-figure="dev-proxy" data-module="fig-dev"></div>

@@ -53,7 +53,7 @@ G_0^{(3)}=1+0.9(0)+0.9^2(2)+0.9^3(3)
 
 If the third transition instead ends the episode, the last term disappears and the target becomes \(2.62\). No observed reward changed. Only the claim about what comes after the final observation changed.
 
-<div class="explainer" data-explainer="rl-nstep"></div>
+<div data-figure="rl-nstep" data-module="fig-rl-b"></div>
 
 ## Why the return is computed backward
 

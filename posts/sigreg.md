@@ -147,7 +147,7 @@ A deterministic encoder that gives the same embedding for the same image is enti
 
 This distributional target is the basic design of SIGReg. [Official LeJEPA explanation](https://github.com/galilai-group/lejepa)
 
-<div class="explainer" data-explainer="latent"></div>
+<div data-figure="sigreg-latent" data-module="fig-ssl"></div>
 
 ## 4. Why not just match the mean and variance?
 
@@ -336,7 +336,7 @@ it follows that:
 
 **There is no need to learn a new complex-number calculation here. This simply packages the cosine average and sine average together.**
 
-<div class="explainer" data-explainer="circle"></div>
+<div data-figure="sigreg-circle" data-module="fig-ssl"></div>
 
 ## 7. The Gaussian reference has a known answer
 
@@ -455,7 +455,7 @@ The matching leading terms are connected to the distributions having the same me
 
 This is **why comparing characteristic functions reveals more information than comparing only means and variances**.
 
-<div class="explainer" data-explainer="frequency"></div>
+<div data-figure="sigreg-frequency" data-module="fig-ssl"></div>
 
 ## 9. Combine errors over frequencies, then over directions
 

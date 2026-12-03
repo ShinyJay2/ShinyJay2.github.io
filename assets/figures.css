@@ -63,3 +63,4 @@ html[data-theme=dark] .fx-cell{stroke:#3a3550}
 .fx-readout.fx-top{top:48px;bottom:auto}
 @media(max-width:600px){.fx-eq{font-size:12px}.fx-eq .katex-display{margin:10px 0 2px}}
 .fx-rug line{stroke:var(--accent);stroke-width:.8;stroke-opacity:.6}
+.fx{max-width:100%;overflow-x:clip}.fx-desc{overflow-wrap:anywhere}

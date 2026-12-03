@@ -49,7 +49,7 @@ A sentence can be turned into a REST call by answering four questions in order.
 
 Read left to right, a URL narrows its scope step by step: users, then user 5, then that user's profile image. Several query conditions are joined with `&`. Applying the steps to "posts by user 10 tagged spring" gives `GET /users/10/posts?tag=spring`; `GET /posts?userId=10&tag=spring` is equally valid, since it treats the author as a filter rather than a parent. What should be avoided is a verb such as `getUserPosts` inside the URL.
 
-<div class="explainer" data-explainer="dev-rest"></div>
+<div data-figure="dev-rest" data-module="fig-dev"></div>
 
 ### Path variables versus query parameters
 
@@ -139,7 +139,7 @@ The **secret key is held only by the server**, typically in an environment varia
 
 If a client edits the payload from `userId: 7` to `userId: 8`, the attached signature still belongs to user 7, the recomputed one does not match, and the server answers **401**. Only that edited request is rejected; the original token keeps working. In short, the payload can be **read** by anyone but **changed** by no one.
 
-<div class="explainer" data-explainer="dev-jwt"></div>
+<div data-figure="dev-jwt" data-module="fig-dev"></div>
 
 Three consequences follow:
 

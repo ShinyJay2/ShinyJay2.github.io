@@ -226,7 +226,7 @@ In practice, the true Q is unknown. Sampled returns provide one estimate:
 
 The sequence of transformations has converted an expectation over all possible outcomes into a quantity that can be estimated from finite experience.
 
-<div class="explainer" data-explainer="rl-gradient"></div>
+<div data-figure="rl-gradient" data-module="fig-rl-b"></div>
 
 ## REINFORCE
 

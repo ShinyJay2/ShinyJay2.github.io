@@ -16,9 +16,7 @@ Locate the checkout through the current workspace and verify its Git remote. In 
 
 ## Visualizations and build
 
-`scripts/build.mjs` uses marked, gray-matter, and local KaTeX. `assets/site.css` supplies gray backgrounds, purple accents, and neutral blog titles. `assets/explainers.js` contains native SVG widgets, with math functions in `assets/explainer-math.js`.
-
-Existing visual types: `l1`, `ema`, `latent`, `projection`, `circle`, `frequency`. RL-specific types in `assets/rl-explainers.js` are `rl-value`, `rl-bellman`, `rl-dp`, `rl-traces`, `rl-control`, `rl-dqn`, `rl-gradient`, `rl-gae`, `rl-nstep`, `rl-vtrace`, and `rl-ppo`; their calculations are in `assets/rl-math.js`. Place one with `<div class="explainer" data-explainer="TYPE"></div>`. Reuse only when it teaches the new article's subject; otherwise implement a suitably scoped widget.
+`scripts/build.mjs` uses marked, gray-matter, and local KaTeX. `assets/site.css` supplies the site palette and typography. Visualizations follow [the visual design rules](visual-design.md) and run on the shared engine in `assets/figures.js`. Each post's figures live in one module, for example `assets/fig-rl-a.js`, `assets/fig-la-a.js`, `assets/fig-lora.js`, `assets/fig-fa.js`, `assets/fig-dev.js`, with pure calculations in modules such as `assets/rl-math.js`, `assets/explainer-math.js`, `assets/flash-attention-math.js`, and `assets/quantization-math.js`. Place a figure with `<div data-figure="NAME" data-module="fig-FILE"></div>`; the build adds the engine to pages that need it and versions asset URLs by content hash. Reuse a figure only when it teaches the new article's subject; otherwise add one to a module for that post.
 
 Run `node scripts/build.mjs` from the checkout root. Generated `dist/` is ignored by Git. The preview script serves `dist/` at `http://127.0.0.1:4173`; do not start another server if that port already serves the correct checkout.
 

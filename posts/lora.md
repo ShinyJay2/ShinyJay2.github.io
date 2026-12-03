@@ -22,7 +22,7 @@ In the layer's forward pass, the frozen path and the learned path are added:
 y = W_0 x + \Delta W x = W_0 x + BAx
 ```
 
-<div class="explainer" data-explainer="lora-diagram"></div>
+<div data-figure="lora-diagram" data-module="fig-lora"></div>
 
 \(B\) is tall and skinny, \(A\) is short and wide, and their product has the same \(d \times k\) shape as \(W_0\). With \(d = k = 4096\) and \(r = 8\), the trainable count is \(4096 \times 8 + 8 \times 4096 = 65{,}536\), about \(0.39\%\) of the full matrix.
 
@@ -106,7 +106,7 @@ B_{i1}A_{1j}+B_{i2}A_{2j}+B_{i3}A_{3j}
 
 That is **3 terms**. The shape of the result is still \(3\times3\).
 
-<div class="explainer" data-explainer="lora-sum"></div>
+<div data-figure="lora-sum" data-module="fig-lora"></div>
 
 ## Why the size of the update changes with r
 
@@ -123,13 +123,13 @@ In this example, dividing by \(r\) gives \(0.1\) in both cases. Multiplying by \
 
 However, **in practice the terms mix positive and negative values, and their values change during training, so doubling the rank does not necessarily double the correction.** This is why the effect is described as softening the influence of the rank, not as an exact guarantee on the size.
 
-<div class="explainer" data-explainer="lora-scale"></div>
+<div data-figure="lora-scale" data-module="fig-lora"></div>
 
 ## Reading BA as keys and values
 
 Write the rows of \(A\) as \(a_1^\top, \dots, a_r^\top\) and the columns of \(B\) as \(b_1, \dots, b_r\). Then the correction \(BAx\) splits into one term per pair, \(BAx = \sum_k b_k\,(a_k^\top x)\):
 
-<div class="explainer" data-explainer="lora-pairs"></div>
+<div data-figure="lora-pairs" data-module="fig-lora"></div>
 
 Each index \(k\) is one key-value pair:
 
@@ -159,7 +159,7 @@ The rank \(r\) is the number of these pairs: \(r\) keys and \(r\) values. A larg
 
 For example, if a general-purpose model is fine-tuned on medical literature, one key might come to respond to heart-related inputs while its value adds a cardiology-flavored correction, and a cooking-related user query would trigger almost nothing.
 
-<div class="explainer" data-explainer="lora-lookup"></div>
+<div data-figure="lora-lookup" data-module="fig-lora"></div>
 
 ## Training LoRA
 
@@ -179,7 +179,7 @@ Making \(\Delta y\) zero only requires one of the two matrices to be zero. Makin
 
 So exactly one matrix starts at zero and the other starts random. Either choice keeps \(\Delta y = 0\) at the start, and in either case only one matrix receives a gradient at the first step. After that step both are nonzero and both learn.
 
-<div class="explainer" data-explainer="lora-init"></div>
+<div data-figure="lora-init" data-module="fig-lora"></div>
 
 ### Why random A and zero B
 
@@ -266,7 +266,7 @@ We store the code \(1\). When we need the weight again, we decode it:
 
 **Dequantization returns a representative, not the lost original.** Writing \(0.114286\) in a higher-precision format does not turn it back into \(0.12\). The absolute error here is about \(0.005714\).
 
-<div class="explainer quantization" data-quantization="steps"></div>
+<div data-figure="quant-steps" data-module="fig-lora"></div>
 
 *Move the weight slowly.* The reconstruction stays still and then jumps: each plateau shares one code. The scale stays fixed at 0.80, as if another weight supplies the block maximum.
 
@@ -309,7 +309,7 @@ q=9
 
 For **this weight**, NF4 has a slightly larger error than uniform quantization. It allocates precision for a distribution, not to win at every individual point.
 
-<div class="explainer quantization" data-quantization="nf4"></div>
+<div data-figure="quant-nf4" data-module="fig-lora"></div>
 
 *Compare the spaces between the marks, then move the selected value.* NF4 uses smaller gaps near zero and larger gaps in the tails.
 
@@ -341,7 +341,7 @@ c_b = \max_{i\in b}|w_i|,
 
 The outlier still affects its own block, but no longer dictates the scale of every other block. If our \(0.12\) weight belongs to a different block whose maximum is \(0.80\), we recover the previous normalization, \(0.15\), and the NF4 reconstruction, approximately \(0.128744\).
 
-<div class="explainer quantization" data-quantization="blocks"></div>
+<div data-figure="quant-blocks" data-module="fig-lora"></div>
 
 *Increase the outlier, then change the block size.* The first four entries reuse our example, with 0.12 first. Blocks group weights by position, not similarity. The reported average excludes the outlier to show its effect on the other weights.
 
@@ -376,7 +376,7 @@ Ignoring the small global mean and other bookkeeping, the scale overhead per ori
 
 The first term pays for an eight-bit code per block. The second pays for a 32-bit second-level scale shared across 256 blocks. Including the four-bit weight codes gives approximately **4.127 bits per weight**, rather than 4.5.
 
-<div class="explainer quantization" data-quantization="memory"></div>
+<div data-figure="quant-memory" data-module="fig-lora"></div>
 
 The chart assumes all weights use the selected format; actual models may retain some tensors at higher precision. Scale metadata is magnified separately to make its savings visible.
 

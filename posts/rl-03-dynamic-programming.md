@@ -202,7 +202,7 @@ Q_{k+1}(s,a)=R(s,a)+\gamma\sum_{s'}P(s'\mid s,a)\max_{a'}Q_k(s',a'),
 \pi^*(s)\in\operatorname*{arg\,max}_aQ^*(s,a).
 ```
 
-<div class="explainer" data-explainer="rl-dp"></div>
+<div data-figure="rl-dp" data-module="fig-rl-a"></div>
 
 ## From full backups to sampled backups
 

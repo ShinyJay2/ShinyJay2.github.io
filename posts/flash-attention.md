@@ -27,7 +27,7 @@ Start with the paper's measured runtime. Then play the memory-flow animations: *
 
 On a CPU, RAM holds working data and a cache keeps nearby copies. On a GPU, HBM is large DRAM-based device memory. SRAM is the technology behind small on-chip stores, including shared memory and caches.
 
-<div class="explainer" data-explainer="fa-hardware"></div>
+<div data-figure="fa-hardware" data-module="fig-fa"></div>
 
 **SRAM does not mean cache.** A cache is mostly managed automatically; shared memory is explicitly managed by the kernel. Registers hold live operands and accumulators. Local storage belongs to individual SMs, not one enormous shared workbench. The diagram omits cache layers.
 
@@ -43,7 +43,7 @@ S=\frac{QK^\top}{\sqrt d},\qquad P=\operatorname{softmax}(S),\qquad O=PV.
 
 S and P are \(N\times N\); O is \(N\times d\). A separated implementation writes S to HBM, reads it for softmax, writes P, then reads P for the multiplication by V.
 
-<div class="explainer" data-explainer="fa-traffic"></div>
+<div data-figure="fa-traffic" data-module="fig-fa"></div>
 
 A single FP16 score matrix at \(N=4096\) occupies **32 MiB per head and batch element**. Repeatedly moving that intermediate can cost more than its arithmetic. Modern attention APIs may already select a fused implementation; this diagram compares against the separated baseline.
 
@@ -58,7 +58,7 @@ Bring in Q/K/V blocks that fit locally. Compute a small score tile, consume it i
 <details><summary>View all three original Figure 1 panels</summary><img src="/assets/papers/flashattention/figure1-full.png" width="1720" height="680" alt="Complete original Figure 1 with memory hierarchy, tiled attention diagram, and GPT-2 runtime breakdown." loading="lazy"><p>The memory pyramid shows aggregate GPU SRAM figures, not one SM's capacity. The physical animation labels per-SM resources separately.</p></details>
 </figure>
 
-<div class="explainer" data-explainer="fa-original-loop"></div>
+<div data-figure="fa-original-loop" data-module="fig-fa"></div>
 
 The key is not merely slicing a matrix. It is keeping **score calculation, softmax updates, and multiplication by V together**, without writing the full S or P to HBM.
 
@@ -79,7 +79,7 @@ Start with exponentiated weights \(\left[1,2,4,8\right]\). Two divisions serve d
 
 Figure 6 keeps this entire path visible. Follow one weight through the highlighted boxes; the maximum-based division does **not** finish softmax.
 
-<div class="explainer" data-explainer="fa-normalize" data-mode="0"></div>
+<div data-figure="fa-normalize" data-module="fig-fa"></div>
 
 In code, subtract the maximum score **before** exponentiating. This avoids creating huge numbers in the first place:
 
@@ -105,7 +105,7 @@ The example below processes two blocks: A has original weights \(\left[1,2\right
 
 A initially uses a largest-weight divisor of 2. When B raises that divisor to 8, **A's old totals must be multiplied by \(\frac{2}{8}=\frac14\) before B is added**. No old weight array is needed: applying a common multiplier to every term is the same as applying it to their sum.
 
-<div class="explainer" data-explainer="fa-online" data-mode="1"></div>
+<div data-figure="fa-online" data-module="fig-fa"></div>
 
 The diagram keeps A, B, and the running summary connected. Orange marks the active calculation; its result moves into the summary. **Rescale the old totals, add the new block, then divide once at the end.** Do not normalize each block independently: that would erase their relative importance.
 
@@ -141,7 +141,7 @@ The comparison is **standard attention versus FlashAttention**, not two FlashAtt
 
 **Both temporarily use a small P tile on chip.** One fetches it from HBM; the other recreates it. Neither keeps the full matrix cached in SRAM between forward and backward.
 
-<div class="explainer" data-explainer="fa-recompute"></div>
+<div data-figure="fa-recompute" data-module="fig-fa"></div>
 
 Follow the first two entries of a four-key row. The saved normalization information describes **all four keys**, even when only two probabilities are rebuilt. Normalizing just the current tile would give different probabilities. The scalar inputs and incoming gradient are illustrative; displayed decimals are rounded.
 
@@ -153,7 +153,7 @@ Recomputing does extra arithmetic, but can avoid an even more expensive write an
 
 The paper's A100 experiment increases arithmetic but sharply reduces memory traffic. Switch metrics to see why FLOPs alone tell the wrong story.
 
-<div class="explainer" data-explainer="fa-benchmark"></div>
+<div data-figure="fa-benchmark" data-module="fig-fa"></div>
 
 The attention comparison is Figure 2's forward-plus-backward benchmark, not a whole-model benchmark. Table 2's training times use different baselines and report the same perplexity. **Traffic in GB is not peak allocated memory, and these results do not promise a universal tenfold speedup over modern kernels.**
 

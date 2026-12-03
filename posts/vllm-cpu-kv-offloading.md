@@ -15,9 +15,6 @@ But which data? That is the difference:
 
 The CPU provides storage. **The GPU still does the main computation.**
 
-<link rel="stylesheet" href="/assets/vllm-offloading.css?v=2">
-<script type="module" src="/assets/vllm-offloading.js?v=2"></script>
-
 ## 1. What is in GPU memory?
 
 | Data | Think of it as… | Size |
@@ -38,7 +35,7 @@ They do not fit. Keep **10 GB** in CPU RAM instead:
 - CPU: **10 GB of weights**.
 - GPU space left: **4 GB** for other allocations.
 
-<div class="offload-viz" data-offload="weights"><p>Before: 30 GB of weights cannot fit in 24 GB. After: 20 GB on the GPU, 10 GB in CPU RAM.</p></div>
+<div data-figure="vllm-weights" data-module="fig-vllm"><p>Before: 30 GB of weights cannot fit in 24 GB. After: 20 GB on the GPU, 10 GB in CPU RAM.</p></div>
 
 Imagine six layers. Layers 1–4 have their weights on the GPU. Layers 5–6 have their weights in CPU RAM.
 
@@ -58,7 +55,7 @@ When generating a token, attention uses keys and values from previous tokens. Th
 
 More users and longer contexts mean more KV state, even when everyone uses the same model.
 
-<div class="offload-viz" data-offload="users"><p>With 14 GB of weights and 2 GB of KV state per request, one request uses 16 GB; five use 24 GB. Other allocations are omitted.</p></div>
+<div data-figure="vllm-users" data-module="fig-vllm"><p>With 14 GB of weights and 2 GB of KV state per request, one request uses 16 GB; five use 24 GB. Other allocations are omitted.</p></div>
 
 Suppose a request contains a **20,000-token document**:
 
@@ -81,7 +78,7 @@ This sets up **32 GiB of CPU KV storage**. It does not add 32 GiB of VRAM, and i
 
 Assume **10 GB of GPU KV space**, with caches **A = 6 GB** and **B = 8 GB**. The CPU buffer is **32 GiB ≈ 34.36 GB**.
 
-<div class="offload-viz" data-offload="timeline"><p>A arrives: both tiers keep A. B arrives after A finishes: GPU holds B; CPU keeps A and B. A returns after B finishes: restore A from CPU.</p></div>
+<div data-figure="vllm-timeline" data-module="fig-vllm"><p>A arrives: both tiers keep A. B arrives after A finishes: GPU holds B; CPU keeps A and B. A returns after B finishes: restore A from CPU.</p></div>
 
 - **A arrives:** compute 6 GB on the GPU and copy it to CPU RAM.
 - **B arrives:** A has finished. Reclaim its GPU space for B; keep A in CPU RAM.
@@ -118,7 +115,7 @@ For **10 GB**, the ideal transfer-time calculation gives:
 - Local GPU read: **about 3 ms**.
 - Across PCIe: **about 313 ms**.
 
-<div class="offload-viz" data-offload="transfer"><p>Time = data size ÷ bandwidth. 10 GB / 3,350 GB/s ≈ 3 ms; 10 GB / 32 GB/s ≈ 313 ms.</p></div>
+<div data-figure="vllm-transfer" data-module="fig-vllm"><p>Time = data size ÷ bandwidth. 10 GB / 3,350 GB/s ≈ 3 ms; 10 GB / 32 GB/s ≈ 313 ms.</p></div>
 
 These are bandwidth-only estimates, not measured token latency.
 

@@ -45,7 +45,7 @@ function figure(host, cfg) {
 <div class="fx-stage"><p class="fx-caption" aria-live="polite"></p><svg class="fx-svg" viewBox="0 0 ${W} ${H}" role="img"></svg><pre class="fx-readout${cfg.readoutTop ? ' fx-top' : ''}" aria-hidden="true"></pre></div>
 <div class="fx-eq"></div>
 <div class="fx-bar"><button type="button" class="fx-btn" data-act="prev" aria-label="Previous step">${icon.prev}</button><button type="button" class="fx-btn" data-act="play" aria-label="Pause">${icon.pause}</button><button type="button" class="fx-btn" data-act="next" aria-label="Next step">${icon.next}</button><ol class="fx-steps">${steps.map((s, i) => `<li><button type="button" data-step="${i}" aria-label="Step ${i + 1}: ${s.caption}"></button></li>`).join('')}</ol></div>
-<div class="fx-controls">${cfg.controls}</div>
+${cfg.controls ? `<div class="fx-controls">${cfg.controls}</div>` : ''}
 <p class="fx-desc">${cfg.desc}</p>`;
   const svg = host.querySelector('svg'), cap = host.querySelector('.fx-caption'), read = host.querySelector('.fx-readout'), eq = host.querySelector('.fx-eq'), playBtn = host.querySelector('[data-act=play]');
   const s = {...cfg.init}, t = {...cfg.init};
@@ -67,16 +67,18 @@ function figure(host, cfg) {
     let moving = false;
     for (const key in t) {
       if (typeof t[key] !== 'number') {if (s[key] !== t[key]) {s[key] = t[key];dirty = true;}continue;}
+      if (typeof s[key] !== 'number' || !Number.isFinite(s[key])) {s[key] = t[key];dirty = true;continue;}
       const tau = reduce.matches ? 0 : (cfg.tau?.[key] ?? .35), d = t[key] - s[key];
       if (d === 0) continue;
-      if (Math.abs(d) < 1e-4 || !tau) s[key] = t[key];else {s[key] += d * (1 - Math.exp(-dt / tau));moving = true;}
+      // Snap once the remaining gap is invisible, relative to the size of the value.
+      if (!tau || Math.abs(d) < 5e-4 * Math.max(1, Math.abs(t[key]))) s[key] = t[key];else {s[key] += d * (1 - Math.exp(-dt / tau));moving = true;}
       dirty = true;
     }
     // Draw only when something changed; a figure may ask for more frames for its own timed effects.
     let more = false;
     if (dirty) {dirty = false;more = draw();}
-    if (playing) since += dt;
-    if (moving || more) {raf = requestAnimationFrame(frame);return;}
+    if (playing) {since += dt;if (since > (steps[k].hold ?? 3.4) + 1.5) {go(k + 1);return;}}
+    if (moving || more) {if (more) dirty = true;raf = requestAnimationFrame(frame);return;}
     last = 0;
     // Settled: wait for the next step with a timer instead of drawing frames.
     if (playing && visible) {clearTimeout(timer);timer = setTimeout(() => {timer = 0;if (playing && visible) go(k + 1);}, Math.max(0, (steps[k].hold ?? 3.4) - since) * 1000);}

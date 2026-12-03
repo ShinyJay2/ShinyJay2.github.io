@@ -247,7 +247,7 @@ For an episode, the sum ends at termination. Lambda zero gives the one-step TD e
 
 This recovers the same conceptual progression as the value-learning chapter: one-step TD, multi-step targets, then a weighted mixture of horizons. The quantity being estimated here is the advantage used by the actor.
 
-<div class="explainer" data-explainer="rl-gae"></div>
+<div data-figure="rl-gae" data-module="fig-rl-b"></div>
 
 ## Toward distributed training
 
