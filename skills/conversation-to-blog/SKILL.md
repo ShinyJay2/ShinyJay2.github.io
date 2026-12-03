@@ -24,7 +24,7 @@ Write articles for the user's chosen blog from conversations they identify. Pres
 
 ## Add visuals without replacing text
 
-- Follow [the visual design rules](references/visual-design.md). Use math scenes for functions and equations, 2D diagrams for flows and structure, and 3D diagrams when spatial layout or inner parts are the point.
+- Follow [the visual design rules](references/visual-design.md). They fix the shared visual language (lines, grids, color, text, motion); the content of each figure follows the concept.
 - Every article created with this skill must include useful interactive visualizations, unless the user explicitly requests otherwise. Do not wait for a separate visualization request or treat them as an optional enhancement. Choose at least one meaningful interactive explanation per article, and cover additional central concepts when they benefit from separate visuals. A decorative animation or static image does not satisfy this requirement.
 - Target the hard or confusing parts of the explanation. Use the user's questions and follow-ups to identify where intuition broke down: unfamiliar symbols, geometric meaning, intermediate derivation steps, tensor axes, or the effect of a parameter. Design each visualization around that specific learning obstacle and show what changes when the reader manipulates a control. Do not choose an easy but tangential concept merely to fulfill the visualization requirement.
 - Put visualizations next to the explanation they support. Preserve the complete source explanation underneath or around them. Use the site's native HTML/SVG and local JavaScript for interactive diagrams; the static generator already produces HTML pages.
