@@ -382,4 +382,4 @@ html[data-theme=dark] .explainer{--accent:#a88bff;--viz-secondary:#73c6c1}
 .viz-plot svg text{fill:var(--muted)!important;font-family:var(--serif,Georgia,serif)!important}
 .viz-legend .primary{background:var(--accent)!important}.viz-legend .secondary{background:var(--viz-secondary)!important}
 /* round portrait */
-.portrait{border-radius:50%;aspect-ratio:1;object-fit:cover;object-position:center}
+.hero .portrait{border-radius:50%;aspect-ratio:1;object-fit:cover;object-position:center;max-width:300px;margin-left:auto;margin-right:auto}
