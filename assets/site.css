@@ -396,10 +396,6 @@ input[type=range]::-moz-range-progress{height:1px;background:var(--accent)}
 input[type=range]::-moz-range-thumb{width:9px;height:9px;border-radius:50%;background:var(--accent);border:0;box-shadow:none}
 
 
-/* ===== Site highlights: blue ===== */
-html:not([data-theme=dark]){--accent:#1c6fe0!important;--muted:#646a75!important;--line:#e3e6ec!important;--code:#f4f6f9!important;--text:#14171f!important}
-html[data-theme=dark]{--accent:#6aa5ff!important}
-html:not([data-theme=dark]) ::selection{background:#d6e6ff;color:#14171f}
 /* ===== Figures: diverse vibrant colors ===== */
 html:not([data-theme=dark]) :is(.explainer,.fx,.la-viz,.la-blocks,.dev-diagram,[data-figure],.fx-controls,.viz-controls),html:not([data-theme=dark]) .explainer{
  --accent:#1c6fe0!important;--viz-secondary:#f0590c!important;--m-purple:#7048e8!important;--m-teal:#0ca678!important;--m-green:#2f9e44!important;--m-orange:#f0590c!important;--m-red:#e03131!important}
