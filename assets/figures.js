@@ -1,7 +1,7 @@
 // Figures that follow skills/conversation-to-blog/references/visual-design.md.
 // Shared visual language: hairline strokes, fading grids, site palette, calm eased motion.
 
-// Figures always animate, even when the OS asks for reduced motion (site owner's choice).
+// Figures always animate; the OS reduced-motion setting is not used.
 const reduce = {matches: false, addEventListener() {}};
 const f2 = (x, n = 2) => (Math.abs(x) < .5 * 10 ** -n ? 0 : x).toFixed(n);
 const pad = (s, n) => String(s).padEnd(n);
