@@ -52,6 +52,8 @@ Use professional, impersonal prose in blog articles. Describe the experiment, me
 
 Give visualizations descriptive titles directly. Do not add generic introductory badges above them.
 
+Visualizations follow [the visual design rules](skills/conversation-to-blog/references/visual-design.md): step-by-step math scenes for functions and equations, 2D diagrams for flows and structure, and 3D diagrams when spatial layout or inner parts carry the explanation.
+
 
 ## Source fidelity and algorithms
 
