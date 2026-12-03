@@ -18,9 +18,9 @@ window.addEventListener('load',paintAll);
  const track=sc.querySelector('.repo-track');
  const star='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4L3.5 14.6l.9-5L.8 6.1l5-.7z"/></svg>';
  const ago=d=>{const s=(Date.now()-Date.parse(d))/1000,u=[[31536000,'year'],[2592000,'month'],[86400,'day'],[3600,'hour'],[60,'minute']];for(const [n,w] of u){const v=Math.floor(s/n);if(v>=1)return v+' '+w+(v>1?'s':'')+' ago';}return 'just now';};
- // Same list and order as the GitHub repositories tab: every public repository, most recently updated first.
+ // Same order as the GitHub repositories tab (most recently updated first), without the blog repo and the profile README repo.
  fetch('https://api.github.com/users/ShinyJay2/repos?per_page=100&type=owner&sort=pushed&direction=desc').then(r=>r.ok?r.json():Promise.reject()).then(list=>{
-  const repos=list.filter(r=>!r.private).sort((a,b)=>Date.parse(b.pushed_at)-Date.parse(a.pushed_at));
+  const hide=new Set(['shinyjay2.github.io','shinyjay2']);const repos=list.filter(r=>!r.private&&!hide.has(r.name.toLowerCase())).sort((a,b)=>Date.parse(b.pushed_at)-Date.parse(a.pushed_at));
   if(!repos.length)return;
   track.innerHTML=repos.map(r=>'<a class="repo" href="'+esc(r.html_url)+'"><span class="repo-head"><span class="repo-name">'+esc(r.name)+'</span>'+(r.stargazers_count?'<span class="repo-stars">'+star+'<span class="repo-star-count">'+fmt(r.stargazers_count)+'</span></span>':'')+'</span><span class="repo-desc">'+esc(r.description||'')+'</span><span class="repo-meta">'+(r.language?'<span>'+esc(r.language)+'</span>':'')+'<span>Updated '+ago(r.pushed_at)+'</span></span></a>').join('');
   sc.scrollLeft=0;upd();
