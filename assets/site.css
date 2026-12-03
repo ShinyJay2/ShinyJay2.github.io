@@ -432,3 +432,11 @@ input[type=range]:focus-visible{outline:1px dotted var(--accent);outline-offset:
 .fx-bars path{fill-opacity:.24!important}
 .fx-fill rect{fill-opacity:.32!important}.fx-fill.fx-faint rect{fill-opacity:.18!important}
 .fx-fill-y rect{fill-opacity:.34!important}
+
+/* ===== Vibrant figure palette (same hues as the earth palette, more saturated) ===== */
+:is(.explainer,.fx,.la-viz,.la-blocks,.dev-diagram,[data-figure],.fx-controls,.viz-controls){--accent:#8a4b22!important;--viz-secondary:#4f7a2e!important;
+ --m-purple:#2f4a1f!important;--m-teal:#4f7a2e!important;--m-green:#7f9a45!important;--m-orange:#c8893a!important;--m-red:#8a4b22!important}
+.la-k1{--c:#8a4b22!important}.la-k2{--c:#4f7a2e!important}.la-k3{--c:#c8893a!important}.la-k4{--c:#7f9a45!important}.la-k5{--c:#6b6b3a!important}.la-k6{--c:#8c8574!important}
+.la-blocks .la-bmat{background-color:color-mix(in srgb,var(--c) 28%,transparent)!important;border:1.3px solid var(--c)!important}
+.fx-fill rect{fill-opacity:.45!important}.fx-fill.fx-faint rect{fill-opacity:.25!important}.fx-fill-y rect{fill-opacity:.45!important}
+.fx-bars path{fill-opacity:.32!important}.fx-mesh path{fill-opacity:.16!important;stroke-opacity:.7!important}.fx-halo{opacity:.28!important}
