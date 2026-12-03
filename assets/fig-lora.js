@@ -328,10 +328,10 @@ function initFig(host) {
     format: (n, v) => NAME[v] || v,
     onInput: (t, n, v) => {if (n === 'mode') Object.assign(t, vals(v));},
     steps: [
-      {caption: 'Random A, zero B: BAx starts at 0, and B gets a gradient. The LoRA default.', to: vals('rz'), hold: 4},
-      {caption: 'Zero A, random B: also starts at 0; only A learns at first.', to: vals('zr'), hold: 4},
-      {caption: 'Random A, random B: the adapter changes the output before training.', to: vals('rr'), hold: 4},
-      {caption: 'Zero A, zero B: no correction, but no gradients either. Nothing moves.', to: vals('zz'), hold: 4}
+      ...[['rz', 'BAx starts at 0, and B gets a gradient. The LoRA default.'], ['zr', 'also starts at 0; only A learns at first.'], ['rr', 'the adapter changes the output before training.'], ['zz', 'no correction, but no gradients either. Nothing moves.']].flatMap(([m, end]) => {const v = vals(m);return [
+        {caption: `${NAME[m]}: the two matrices.`, to: {...v, ny: 0, nB: 0, nA: 0}, hold: 1.8},
+        {caption: `${NAME[m]}: the correction BAx before training.`, to: {ny: v.ny}, hold: 2.4},
+        {caption: `${NAME[m]}: ${end}`, to: {nB: v.nB, nA: v.nA}, hold: 4}];})
     ],
     equation: () => '\\frac{\\partial L}{\\partial \\htmlClass{fx-b}{B}}=g\\,(\\htmlClass{fx-a}{A}x)^{\\top},\\qquad \\frac{\\partial L}{\\partial \\htmlClass{fx-a}{A}}=\\htmlClass{fx-b}{B}^{\\top}g\\,x^{\\top}',
     readout: s => `|BAx|    = ${s.ny.toFixed(2)}\n|∇B| step 1 = ${s.nB.toFixed(2)}\n|∇A| step 1 = ${s.nA.toFixed(2)}`,

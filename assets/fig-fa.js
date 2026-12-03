@@ -443,7 +443,10 @@ function benchmark(host) {
     init: {metric: '0', ...bars(0)},
     tau: {b0: .7, b1: .7, b2: .7, r3: .5},
     onInput: (t, n, v) => {if (n === 'metric') Object.assign(t, bars(+v));},
-    steps: metrics.map((m, i) => ({caption: caps[i], to: {metric: String(i), ...bars(i)}, hold: 4.2})),
+    steps: metrics.flatMap((m, i) => {const b = bars(i), base = m[3].length > 2;return [
+      {caption: `${m[0]} (${m[1]}): what the paper reported.`, to: {metric: String(i), b0: 0, b1: 0, b2: 0, r3: b.r3}, hold: 1.6},
+      {caption: base ? 'Hugging Face and Megatron-LM first.' : 'Standard attention first.', to: base ? {b0: b.b0, b1: b.b1} : {b0: b.b0}, hold: 2.4},
+      {caption: caps[i], to: base ? {b2: b.b2} : {b1: b.b1}, hold: 4.2}];}),
     format: () => '',
     equation: (k, t) => {const [, u, , d] = metrics[+t.metric];return d.length > 2 ? `${d[0]}\\;\\text{d}\\;\\rightarrow\\;${d[1]}\\;\\text{d}\\;\\rightarrow\\;\\htmlClass{fx-a}{${d[2]}\\;\\text{d}}` : `\\frac{\\htmlClass{fx-a}{${d[1]}}}{${d[0]}}\\approx ${f2(d[1] / d[0], 2)}\\times\\quad\\text{(${u})}`;},
     readout: s => {const [, u, , d] = metrics[+s.metric];return d.length > 2 ? `speedup vs HF  ${f2(d[0] / d[2], 1)}×\nvs Megatron   ${f2(d[1] / d[2], 1)}×` : `standard  ${d[0]} ${u}\nflash     ${d[1]} ${u}`;},

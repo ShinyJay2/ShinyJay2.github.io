@@ -44,18 +44,34 @@ function figure(host, cfg) {
   host.innerHTML = `<div class="fx-head"><span class="fx-num">Figure ${cfg.num}</span><h3>${cfg.title}</h3></div>
 <div class="fx-stage"><p class="fx-caption" aria-live="polite"></p><svg class="fx-svg" viewBox="0 0 ${W} ${H}" role="img"></svg><pre class="fx-readout${cfg.readoutTop ? ' fx-top' : ''}" aria-hidden="true"></pre></div>
 <div class="fx-eq"></div>
-<div class="fx-bar"><button type="button" class="fx-btn" data-act="prev" aria-label="Previous step">${icon.prev}</button><button type="button" class="fx-btn" data-act="play" aria-label="Pause">${icon.pause}</button><button type="button" class="fx-btn" data-act="next" aria-label="Next step">${icon.next}</button><ol class="fx-steps">${steps.map((s, i) => `<li><button type="button" data-step="${i}" aria-label="Step ${i + 1}: ${s.caption}"></button></li>`).join('')}</ol></div>
+<div class="fx-bar"><button type="button" class="fx-btn" data-act="prev" aria-label="Previous step">${icon.prev}</button><button type="button" class="fx-btn" data-act="play" aria-label="Pause">${icon.pause}</button><button type="button" class="fx-btn" data-act="next" aria-label="Next step">${icon.next}</button><ol class="fx-steps"></ol></div>
 ${cfg.controls ? `<div class="fx-controls">${cfg.controls}</div>` : ''}
 <p class="fx-desc">${cfg.desc}</p>`;
   const svg = host.querySelector('svg'), cap = host.querySelector('.fx-caption'), read = host.querySelector('.fx-readout'), eq = host.querySelector('.fx-eq'), playBtn = host.querySelector('[data-act=play]');
   const s = {...cfg.init}, t = {...cfg.init};
   let k = -1, playing = !reduce.matches, since = 0, last = 0, raf = 0, visible = false;
   const sync = () => host.querySelectorAll('.fx-controls [name]').forEach(inp => {if (inp.name in t && document.activeElement !== inp) {inp.value = t[inp.name];} const o = host.querySelector(`output[data-for="${inp.name}"]`);if (o) o.textContent = cfg.format ? cfg.format(inp.name, inp.value) : inp.value;});
+  // Steps are grouped by a category select (cfg.groupBy, or the first select whose value the steps change).
+  // Prev, next, play and the step dots stay inside the category that is currently selected.
+  const selects = [...(cfg.controls || '').matchAll(/<select name="(\w+)"/g)].map(m => m[1]);
+  const gkey = cfg.groupBy === false ? null : cfg.groupBy ?? selects.find(n => new Set(steps.map((_, i) => String(cumulative(i)[n]))).size > 1);
+  function cumulative(i) {const st = {...cfg.init};for (let j = 0; j <= i; j++) Object.assign(st, steps[j].to);return st;}
+  const groups = steps.map((_, i) => gkey ? String(cumulative(i)[gkey]) : '');
+  let list = steps.map((_, i) => i), group = null;
+  const pinned = {};  // other selects the reader chose stay as chosen while stepping
+  const setGroup = g => {
+    if (g === group) return;group = g;list = steps.map((_, i) => i).filter(i => !gkey || groups[i] === g);
+    host.querySelector('.fx-steps').innerHTML = list.map((i, n) => `<li><button type="button" data-step="${i}" aria-label="Step ${n + 1}: ${steps[i].caption}"></button></li>`).join('');
+    host.querySelector('.fx-bar').hidden = list.length < 2;
+  };
+  const move = d => {const n = list.indexOf(k);go(list[((n < 0 ? 0 : n + d) % list.length + list.length) % list.length]);};
   const go = i => {
     k = (i + steps.length) % steps.length;since = 0;clearTimeout(timer);timer = 0;
     for (let j = 0; j <= k; j++) Object.assign(t, steps[j].to);
+    Object.assign(t, pinned);
+    setGroup(groups[k]);
     cap.textContent = steps[k].caption;svg.setAttribute('aria-label', steps[k].caption);
-    host.querySelectorAll('.fx-steps button').forEach((b, j) => b.toggleAttribute('aria-current', j === k));
+    host.querySelectorAll('.fx-steps button').forEach(b => b.toggleAttribute('aria-current', +b.dataset.step === k));
     if (cfg.equation) eq.innerHTML = tex(cfg.equation(k, t), true);
     sync();kick();
   };
@@ -77,26 +93,29 @@ ${cfg.controls ? `<div class="fx-controls">${cfg.controls}</div>` : ''}
     // Draw only when something changed; a figure may ask for more frames for its own timed effects.
     let more = false;
     if (dirty) {dirty = false;more = draw();}
-    if (playing) {since += dt;if (since > (steps[k].hold ?? 3.4) + 1.5) {go(k + 1);return;}}
+    if (playing) {since += dt;if (since > (steps[k].hold ?? 3.4) + 1.5) {move(1);return;}}
     if (moving || more) {if (more) dirty = true;raf = requestAnimationFrame(frame);return;}
     last = 0;
     // Settled: wait for the next step with a timer instead of drawing frames.
-    if (playing && visible) {clearTimeout(timer);timer = setTimeout(() => {timer = 0;if (playing && visible) go(k + 1);}, Math.max(0, (steps[k].hold ?? 3.4) - since) * 1000);}
+    if (playing && visible) {clearTimeout(timer);timer = setTimeout(() => {timer = 0;if (playing && visible) move(1);}, Math.max(0, (steps[k].hold ?? 3.4) - since) * 1000);}
   };
   function kick() {dirty = true;if (!raf && visible) {last = 0;raf = requestAnimationFrame(frame);}}
   const setVisible = v => {visible = v && !document.hidden;if (visible) kick();else {clearTimeout(timer);timer = 0;if (raf) {cancelAnimationFrame(raf);raf = 0;}}};
   host.addEventListener('click', e => {
     const b = e.target.closest('button');if (!b) return;
     if (b.dataset.act === 'play') setPlay(!playing);
-    else if (b.dataset.act === 'prev') {setPlay(false);go(k - 1);}
-    else if (b.dataset.act === 'next') {setPlay(false);go(k + 1);}
+    else if (b.dataset.act === 'prev') {setPlay(false);move(-1);}
+    else if (b.dataset.act === 'next') {setPlay(false);move(1);}
     else if (b.dataset.step) {setPlay(false);go(+b.dataset.step);}
   });
-  host.addEventListener('input', e => {const n = e.target.name;if (!n) return;setPlay(false);const v = e.target.type === 'range' ? +e.target.value : e.target.value;t[n] = v;cfg.onInput?.(t, n, v);if (cfg.equation) eq.innerHTML = tex(cfg.equation(k, t), true);sync();kick();});
+  host.addEventListener('input', e => {const n = e.target.name;if (!n) return;
+    if (gkey && n === gkey) {for (const key in pinned) delete pinned[key];const first = groups.indexOf(String(e.target.value));if (first >= 0) {go(first);setPlay(!reduce.matches && list.length > 1);return;}setGroup(String(e.target.value));}
+    if (e.target.tagName === 'SELECT' && n !== gkey) pinned[n] = e.target.value;
+    setPlay(false);const v = e.target.type === 'range' ? +e.target.value : e.target.value;t[n] = v;cfg.onInput?.(t, n, v);if (cfg.equation) eq.innerHTML = tex(cfg.equation(k, t), true);sync();kick();});
   host.addEventListener('keydown', e => {
     if (e.target.matches('input,select')) return;
-    if (e.key === 'ArrowRight') {setPlay(false);go(k + 1);e.preventDefault();}
-    else if (e.key === 'ArrowLeft') {setPlay(false);go(k - 1);e.preventDefault();}
+    if (e.key === 'ArrowRight') {setPlay(false);move(1);e.preventDefault();}
+    else if (e.key === 'ArrowLeft') {setPlay(false);move(-1);e.preventDefault();}
     else if (e.key === ' ' && e.target === host) {setPlay(!playing);e.preventDefault();}
   });
   if (cfg.rotate) {

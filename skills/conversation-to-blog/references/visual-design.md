@@ -69,6 +69,7 @@ A color keeps one meaning across the whole post, in figures and equations alike.
 - Build structures in sequence (cells fill in order, vectors add tip to tail, layers wrap one by one) instead of showing the finished result.
 - Show alternatives by morphing one into the other (matrices slide to the new order, values crossfade), so the difference is the motion itself.
 - Keep the numbers in the readout and equation tied to the same model that draws the figure.
+- When a select chooses a category (a method, an order, a metric), the step bar and play button stay inside the selected category. Give each category its own short sequence instead of touring across categories; switching categories is the reader's choice and is animated by the select itself. The engine groups steps by the first select the steps change (override with `groupBy`).
 
 ## Implementation
 
