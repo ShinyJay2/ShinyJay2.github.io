@@ -1,0 +1,65 @@
+/* Figures that follow skills/conversation-to-blog/references/visual-design.md */
+.fx{--fx-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:64px 0 72px;outline:none}
+html[data-theme=dark] .fx{--viz-secondary:#73c6c1}
+.fx:focus-visible{outline:1px solid var(--muted);outline-offset:8px}
+.fx-head{margin-bottom:10px}
+.fx-num{display:block;font:600 11px var(--ui,Arial,sans-serif);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.fx-head h3{font-family:var(--serif,Georgia,serif);font-size:24px;font-weight:400;margin:0}
+.fx-stage{position:relative;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding-top:36px}
+.fx-caption{position:absolute;top:12px;left:0;margin:0;font-family:var(--serif,Georgia,serif);font-size:17px;line-height:1.3;color:var(--text)}
+.fx-svg{display:block;width:100%;height:auto;touch-action:pan-y;user-select:none}
+.fx-rotatable{cursor:grab}.fx-rotatable:active{cursor:grabbing}
+.fx-readout{position:absolute;right:0;bottom:10px;margin:0;padding:0;background:none!important;border:0!important;font:11.5px/1.55 var(--fx-mono);color:var(--muted);white-space:pre;pointer-events:none}
+.fx-eq{min-height:56px;font-size:15px;color:var(--text);overflow-x:auto;overflow-y:hidden}
+.fx-eq .katex-display{margin:14px 0 4px}
+.fx-eq .fx-a{color:var(--accent)}.fx-eq .fx-b{color:var(--viz-secondary)}
+.fx-bar{display:flex;align-items:center;gap:4px;margin:6px 0 10px}
+.fx-btn{display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--line);border-radius:50%;background:none;color:var(--text);cursor:pointer;padding:0}
+.fx-btn:hover{border-color:var(--muted)}
+.fx-btn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.fx-btn[data-act=play] svg path[d^="M5 3v10"]{fill:currentColor}
+.fx-steps{display:flex;gap:2px;list-style:none;margin:0 0 0 10px;padding:0}
+.fx-steps li{margin:0!important}
+.fx-steps button{display:block;width:22px;height:22px;border:0;background:none;padding:0;cursor:pointer;position:relative}
+.fx-steps button::after{content:'';position:absolute;left:4px;right:4px;top:10px;height:1.5px;border-radius:1px;background:var(--line);transition:background .3s}
+.fx-steps button[aria-current]::after{background:var(--accent)}
+.fx-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px 22px;padding:12px 0 14px;border-bottom:1px solid var(--line)}
+.fx-controls label{display:block;font:500 13px var(--ui,Arial,sans-serif);color:var(--text)}
+.fx-controls output{float:right;font:12px var(--fx-mono);color:var(--accent)}
+.fx-controls input[type=range]{display:block;width:100%;margin:10px 0 0;accent-color:var(--accent)}
+.fx-controls select{display:block;width:100%;margin-top:7px;padding:7px 8px;font:13px var(--ui,Arial,sans-serif);color:var(--text);background:transparent;border:1px solid var(--line);border-radius:4px}
+.fx-desc{font-size:15px;line-height:1.65;color:var(--muted);margin:14px 0 0}
+/* drawing */
+.fx-svg *{vector-effect:non-scaling-stroke}
+.fx-grid{stroke:var(--line);stroke-width:.7}
+html[data-theme=dark] .fx-grid{stroke:#3a3550}
+.fx-axis{stroke:var(--muted);stroke-width:.9;opacity:.8}
+.fx-lab{font-family:var(--serif,Georgia,serif);font-style:italic;font-size:15px;fill:var(--muted)}
+.fx-tick{font-family:var(--serif,Georgia,serif);font-size:12px;fill:var(--muted)}
+.fx-op{font-family:var(--serif,Georgia,serif);font-size:18px;fill:var(--muted)}
+.fx-lab.fx-a{fill:var(--accent)}.fx-lab.fx-b,.fx-tick.fx-b{fill:var(--viz-secondary)}
+.fx-mesh path{fill:var(--accent);fill-opacity:.07;stroke:var(--accent);stroke-opacity:.38;stroke-width:.55;stroke-linejoin:round}
+.fx-plane{fill:var(--text);fill-opacity:.035;stroke:var(--text);stroke-opacity:.3;stroke-width:.7}
+.fx-plane-b{fill:var(--viz-secondary);fill-opacity:.07;stroke:var(--viz-secondary);stroke-opacity:.75;stroke-width:.8}
+.fx-curve{fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fx-ref{fill:none;stroke:var(--text);stroke-width:1.2;stroke-dasharray:5 4;stroke-opacity:.6}
+.fx-dot{fill:var(--accent)}.fx-halo{fill:var(--accent);opacity:.16}
+.fx-samples circle{fill:var(--accent);fill-opacity:.55}
+.fx-thin line{stroke:var(--accent);stroke-width:.5;stroke-opacity:.5}
+.fx-line-b{stroke:var(--viz-secondary);stroke-width:.8;stroke-opacity:.55}
+.fx-vec-b{stroke:var(--viz-secondary);stroke-width:1.8;stroke-linecap:round}
+.fx-head-b{fill:var(--viz-secondary)}
+.fx-bars path{fill:var(--accent);fill-opacity:.14;stroke:var(--accent);stroke-width:.8;stroke-opacity:.8}
+.fx-frame{fill:none;stroke:var(--muted);stroke-width:1}
+.fx-cell{stroke:var(--line);stroke-width:.6}
+html[data-theme=dark] .fx-cell{stroke:#3a3550}
+.fx-mat .fx-frame{transition:stroke .3s}
+.fx-on .fx-frame,.fx-inter .fx-frame{stroke:var(--accent)}
+.fx-on .fx-lab{fill:var(--accent)}
+.fx-fill rect{fill:var(--accent);fill-opacity:.2}
+.fx-fill.fx-faint rect{fill-opacity:.12}
+.fx-fill-y rect{fill:var(--viz-secondary);fill-opacity:.22}
+@media(max-width:600px){.fx-caption{font-size:15px}.fx-readout{position:static;margin-top:6px;font-size:11px}.fx-stage{padding-top:44px}}
+.fx-readout.fx-top{top:48px;bottom:auto}
+@media(max-width:600px){.fx-eq{font-size:12px}.fx-eq .katex-display{margin:10px 0 2px}}
+.fx-rug line{stroke:var(--accent);stroke-width:.8;stroke-opacity:.6}

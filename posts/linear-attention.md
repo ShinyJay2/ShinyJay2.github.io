@@ -23,7 +23,7 @@ Consider a single attention head. Each token produces a query, a key, and a valu
 
 <div class="la-blocks" data-la="blocks" data-spec='[[{"t":"Q","r":"L","c":"D","k":1},{"t":"K","r":"L","c":"D","k":2},{"t":"V","r":"L","c":"D","k":3}]]'></div>
 
-<div class="la-viz" data-la="shape"></div>
+<div data-figure="la-shape" data-module="fig-la-a"></div>
 
 Attention is
 
@@ -37,7 +37,7 @@ The weights come from \(QK^\top\). Multiplying \(Q\) by \(K^\top\) sums away the
 
 Softmax then exponentiates and normalizes each of these \(L^2\) scores. Time and memory for this matrix both grow as \(O(L^2)\). This is the term Linear Attention removes.
 
-<div class="la-viz" data-la="grid"></div>
+<div data-figure="la-grid" data-module="fig-la-a"></div>
 
 ## 2. Reordering the product
 
@@ -53,7 +53,7 @@ Both sides produce the same result, but they pass through different intermediate
 
 Multiplying the query and key first creates an \(L\times L\) intermediate. Multiplying the key and value first creates a \(D\times D\) intermediate, and \(L\) is never squared. The cost changes from \(O(L^2D)\) to \(O(LD^2)\).
 
-<div class="la-viz" data-la="order"></div>
+<div data-figure="attention-order" data-module="fig-showcase"></div>
 
 \(D\) is now squared instead, but the trade is favorable. Head dimensions are typically 64 or 128, while context lengths reach hundreds of thousands of tokens and beyond. With \(L\gg D\), a \(D\times D\) intermediate is far smaller than an \(L\times L\) one.
 
@@ -79,7 +79,7 @@ For the exponential, an exact split of this kind requires an infinite-dimensiona
 
 Attention weights measure relevance. The exponential maps every real score to a positive number, so no key ever receives a negative weight. A negative relevance would have no sensible interpretation.
 
-<div class="la-viz" data-la="expsign"></div>
+<div data-figure="la-expsign" data-module="fig-la-a"></div>
 
 Softmax then divides by the row sum so that each query's weights add up to one:
 
@@ -121,7 +121,7 @@ where \(\phi\) is a function applied to each vector separately. Because \(\phi\)
 
 The \(D\times D\) matrix \(S=\phi(K)^\top V\) summarizes all keys and values. Every query reads from it, and no \(L\times L\) matrix is ever formed.
 
-<div class="la-viz" data-la="pipeline"></div>
+<div data-figure="la-pipeline" data-module="fig-la-b"></div>
 
 ### Choosing \(\phi\)
 
@@ -134,7 +134,7 @@ The paper places a single requirement on the similarity: it must be non-negative
 
 ELU equals the identity for positive inputs and decays smoothly toward \(-1\) for negative inputs. Adding one moves the whole curve above zero. The paper prefers ELU to ReLU, whose gradient is zero for every negative input.
 
-<div class="la-viz" data-la="phi"></div>
+<div data-figure="la-phi" data-module="fig-la-a"></div>
 
 Two questions remain. Softmax also normalizes the weights: with \(\phi(K)^\top V\) computed first, how is each query's denominator obtained without returning to \(L^2\) work? And if this formulation is cheaper, why is softmax attention still in use? Section 6 answers the second question, and Section 7 the first.
 
@@ -150,7 +150,7 @@ In softmax attention, the exponential is applied after the dot product, so diffe
 
 A score gap of 3 already gives a weight ratio of about 20. Strongly matching keys absorb most of the weight, and weak matches are effectively ignored.
 
-<div class="la-viz" data-la="weights"></div>
+<div data-figure="la-weights" data-module="fig-la-b"></div>
 
 \(\phi(q)^\top\phi(k)\) applies no comparable amplification to the score.
 
@@ -160,7 +160,7 @@ Using the exponential as \(\phi\) does not restore it. Exponentiating the query 
 \exp(q^\top k)\neq\exp(q)^\top\exp(k).
 ```
 
-<div class="la-viz" data-la="amplify"></div>
+<div data-figure="la-amplify" data-module="fig-la-b"></div>
 
 In the example, a key pointing opposite to the query still receives a substantial score once both vectors are exponentiated first. This loss of focus is the main reason Linear Attention generally trails softmax attention in quality. Section 9 shows the size of the gap in the original experiments.
 
@@ -227,7 +227,7 @@ Softmax cannot do this. Its score \(e^{q\cdot k}\) cannot be split into the quer
 
 <div class="la-blocks" data-la="blocks" data-spec='[[{"t":"\\phi(q_i)^\\top","r":"1","c":"D","k":1},"\\times",{"t":"z","r":"D","c":"1","k":2},"=",{"t":"d_i","r":"1","c":"1","k":6}]]'></div>
 
-<div class="la-viz" data-la="denominator"></div>
+<div data-figure="la-denominator" data-module="fig-la-b"></div>
 
 ### The numerator: pack each token into a table
 
@@ -251,7 +251,7 @@ This table has a useful property: **reading it with any query produces that toke
 
 The 5 is exactly \(\phi(q)\cdot\phi(k_1)\). Mixing the rows computes the score and scales the value in one step.
 
-<div class="la-viz" data-la="outer"></div>
+<div data-figure="la-outer" data-module="fig-la-c"></div>
 
 The other two tokens give
 
@@ -275,7 +275,7 @@ This matches the direct table. The reason is the same as for \(z\): the query is
 
 \(S\) is the same \(D\times D\) matrix as \(\phi(K)^\top V\) in Section 5, written one token at a time.
 
-<div class="la-viz" data-la="presum"></div>
+<div data-figure="la-presum" data-module="fig-la-c"></div>
 
 ### How much work is saved
 
@@ -335,7 +335,7 @@ Each new token therefore takes three steps:
 
 Step through the tokens below. The first three tokens are the ones from Section 7, and a fourth is added. The state on the right changes values but never size, and its output matches attention computed directly over all tokens so far.
 
-<div class="la-viz" data-la="rnn"></div>
+<div data-figure="la-rnn" data-module="fig-la-c"></div>
 
 ### Softmax cannot keep a running total
 
@@ -431,3 +431,4 @@ Recent models therefore use Linear Attention selectively, combined with addition
 - Imcommit, [가벼운 LLM 구조의 핵심](https://youtu.be/znXc4YQ7g5U) (Linear Attention, part 1).
 - Imcommit, [Linear attention으로 꺼드럭 준비](https://youtu.be/JQqXaCjW6Rw) (Linear Attention, part 2).
 - A. Katharopoulos, A. Vyas, N. Pappas, F. Fleuret. [Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention](https://proceedings.mlr.press/v119/katharopoulos20a). ICML 2020. [PDF](https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a.pdf), [supplement](https://proceedings.mlr.press/v119/katharopoulos20a/katharopoulos20a-supp.pdf).
+

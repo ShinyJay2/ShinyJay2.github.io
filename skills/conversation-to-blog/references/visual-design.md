@@ -5,14 +5,15 @@ Every visualization explains one concept from the article. Choose its content an
 ## Form
 
 - Use 2D when the concept is flat: matrices and tensor shapes, data flow, a sequence of operations, a plot of one variable.
-- Use 3D when a dimension of depth carries information: a function of two variables drawn as a surface, a vector field in space, stacked layers, a geometric construction.
+- Use 3D only when the object itself has three dimensions: a function of two variables drawn as a surface (two inputs, one height), a vector field in space, stacked layers, a geometric construction in space.
+- Count the dimensions of what is being explained before choosing. Data in a plane and a one-dimensional projection stay 2D even if a 3D staging looks richer; lifting them into space adds a fake axis and hides the points.
 - A post may mix both. Place each figure next to the paragraph it supports.
 
 ## Color
 
 Use the site palette through CSS variables, so the figure follows the light and dark themes. Never hard-code other colors.
 
-- `--accent`: the subject the reader should watch (purple `#8f378a` light, `#c586c0` dark).
+- `--accent`: the subject the reader should watch (purple `#4b2cd6` light, `#a88bff` dark).
 - `--viz-secondary`: a second quantity that must be told apart (teal `#19747b` light, `#73c6c1` dark).
 - `--text`: reference objects and constraints.
 - `--muted` and `--line`: axes, grids, inactive parts.
@@ -61,3 +62,19 @@ A color keeps one meaning across the whole post, in figures and equations alike.
 - Check the mathematics separately from the drawing code.
 - Check light and dark themes, desktop and a 390 px phone width, and several moments of each animation.
 - The article must remain readable without JavaScript.
+
+## Step design
+
+- Each step makes one visible change and has a one-line caption that states what changed or what to notice.
+- Build structures in sequence (cells fill in order, vectors add tip to tail, layers wrap one by one) instead of showing the finished result.
+- Show alternatives by morphing one into the other (matrices slide to the new order, values crossfade), so the difference is the motion itself.
+- Keep the numbers in the readout and equation tied to the same model that draws the figure.
+
+## Implementation
+
+- Place a figure with `<div data-figure="NAME" data-module="fig-FILE"></div>`. The build adds `assets/figures.css` and `assets/figures.js` to pages that contain figures; do not add script tags to posts.
+- `assets/figures.js` is the shared engine. A module `assets/fig-FILE.js` takes helpers from `globalThis.FX` (`register`, `figure`, `camera`, `tex`, `seg`, `pline`, `poly`, `lab`, `dot`, `op`, `lerp`, `slider`, `choice`, `reduce`, `again`) and calls `register('NAME', fn)`. Do not import `figures.js` from a module; read `globalThis.FX` so every module shares one engine instance.
+- Keep calculations in a pure module (for example `assets/rl-math.js`) and import it from the figure module.
+- The engine fetches a module only when its figure comes near the viewport, draws only when state changes, waits for the next tour step with a timer, and stops when the figure is offscreen or the tab is hidden. A render that runs its own timed effect calls `again()` while the effect is unfinished; never start private animation loops or timers.
+- Asset URLs are versioned by content hash at build time, so unchanged files stay cached across deployments.
+- Restyle static diagrams with the same palette and line rules. Animate them only when the order of events is the point (a handshake, a request passing through layers).

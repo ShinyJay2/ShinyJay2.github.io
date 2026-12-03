@@ -124,7 +124,7 @@ The original paper visualizes the two signs directly. The red point marks the in
 
 <figure class="paper-figure"><a href="/assets/papers/ppo-figure-1.png"><img src="/assets/papers/ppo-figure-1.png" alt="Original PPO Figure 1 showing the clipped objective for positive and negative advantages." loading="lazy"></a><figcaption>Figure 1 from Schulman et al., <a href="https://arxiv.org/pdf/1707.06347v2#page=3">Proximal Policy Optimization Algorithms</a>, p. 3. Original clipped-objective plots. Open the figure for full resolution.</figcaption></figure>
 
-<div class="explainer" data-explainer="rl-ppo"></div>
+<div data-figure="ppo-surface" data-module="fig-showcase"></div>
 
 ## A plateau in the loss is not a wall around the policy
 

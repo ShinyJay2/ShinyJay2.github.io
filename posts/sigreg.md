@@ -268,7 +268,7 @@ In words:
 
 The **Cramér–Wold theorem** supplies the mathematical basis for distinguishing a distribution through its projections in all directions. In practice, SIGReg approximates this using a finite set of random directions. [LeJEPA paper, Section 4](https://arxiv.org/html/2511.08544v3)
 
-<div class="explainer" data-explainer="projection"></div>
+<div data-figure="sigreg-shadow" data-module="fig-showcase"></div>
 
 ## 6. How can numbers be compared with a normal distribution?
 

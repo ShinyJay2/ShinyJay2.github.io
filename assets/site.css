@@ -367,3 +367,17 @@ html:not([data-theme=dark]) .rl-cell{background:transparent}
 .lookup-q .lq-text{color:var(--text)}
 .lookup-q .lq-arrow{color:var(--muted);font-size:14px}
 .lookup-q .lq-x{color:var(--accent)}
+/* Renewal: legacy explainers follow visual-design.md (site palette, hairlines, faded grids) */
+html:not([data-theme=dark]) .explainer{--accent:#4b2cd6;--viz-secondary:#19747b}
+html[data-theme=dark] .explainer{--accent:#a88bff;--viz-secondary:#73c6c1}
+.explainer .viz-controls input[type=range]::-webkit-slider-thumb{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)!important}
+.viz-plot .axis{stroke:var(--muted)!important;stroke-width:.9!important;opacity:.8!important}
+.viz-plot .grid{stroke:var(--line)!important;stroke-width:.7!important;stroke-dasharray:none!important;opacity:.9}
+.viz-plot .primary,.viz-plot .secondary{stroke-width:2!important;stroke-linejoin:round;stroke-linecap:round}
+.viz-plot .reference{stroke:var(--text)!important;stroke-width:1.2!important;stroke-dasharray:5 4!important;opacity:.6!important}
+.viz-plot .primary-dot,.viz-plot .secondary-dot{stroke:none!important}
+.viz-plot .primary-dot{fill:var(--accent)}.viz-plot .secondary-dot{fill:var(--viz-secondary)}
+.viz-plot .histogram{fill:var(--accent)!important;fill-opacity:.14!important;stroke:var(--accent)!important;stroke-width:.8!important}
+.viz-plot .sample{fill:var(--accent)!important;opacity:.55!important}
+.viz-plot svg text{fill:var(--muted)!important;font-family:var(--serif,Georgia,serif)!important}
+.viz-legend .primary{background:var(--accent)!important}.viz-legend .secondary{background:var(--viz-secondary)!important}

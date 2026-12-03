@@ -54,3 +54,22 @@ write('/404.html',layout('Page not found','<h1>Page not found</h1><p>This page m
 fs.writeFileSync(`${out}/feed.xml`,`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Jaehoon Jang — Blog</title><link>${origin}/blog/</link><description>Machine learning, research papers, and implementations.</description>${posts.map(p=>`<item><title>${esc(p.title)}</title><link>${origin}${p.url}</link><guid>${origin}${p.url}</guid><pubDate>${new Date(p.date+'T12:00:00Z').toUTCString()}</pubDate><description>${esc(p.description)}</description></item>`).join('')}</channel></rss>`);
 fs.writeFileSync(`${out}/sitemap.xml`,`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/','/blog/','/publications/','/cv/',...posts.map(p=>p.url)].map(url=>`<url><loc>${origin}${url}</loc></url>`).join('')}</urlset>`);
 fs.writeFileSync(`${out}/robots.txt`,`User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);fs.writeFileSync(`${out}/.nojekyll`,'');console.log(`Built ${posts.length} posts and 5 pages.`);
+
+// Cache: version every asset URL by its content hash, so unchanged files stay cached across deploys.
+// Figure pages get the shared engine; figure modules load lazily with their own hashes.
+{
+ const crypto=await import('node:crypto');
+ const hashOf=file=>crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex').slice(0,10);
+ const assetsDir=`${out}/assets`,figHashes={};
+ for(const f of fs.readdirSync(assetsDir))if(/^fig-.*\.js$/.test(f))figHashes[f]=hashOf(`${assetsDir}/${f}`);
+ const engine=`${assetsDir}/figures.js`;
+ if(fs.existsSync(engine))fs.writeFileSync(engine,fs.readFileSync(engine,'utf8').replace("'__FX_HASHES__'",`'${JSON.stringify(figHashes)}'`));
+ const cache={},version=p=>{const file=`${out}${p}`;return cache[p]??=(fs.existsSync(file)?hashOf(file):null);};
+ const walk=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(d=>d.isDirectory()?walk(`${dir}/${d.name}`):d.name.endsWith('.html')?[`${dir}/${d.name}`]:[]);
+ for(const file of walk(out)){
+  let html=fs.readFileSync(file,'utf8');
+  if(html.includes('data-figure=')&&!html.includes('/assets/figures.js'))html=html.replace('</body>','<link rel="stylesheet" href="/assets/figures.css?v=0"><script type="module" src="/assets/figures.js?v=0"></script></body>');
+  html=html.replace(/(\/assets\/[\w./-]+\.(?:js|css))\?v=[\w.-]+/g,(m,p)=>{const v=version(p);return v?`${p}?v=${v}`:m;});
+  fs.writeFileSync(file,html);
+ }
+}
